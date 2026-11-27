@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>🎯 유사회차 분석 (v106 · 랜덤 배치)</title>
+<title>🎯 유사회차 분석 (v109 · 조합 요약 당번 표시)</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0a0a0a;color:#fff;font-family:'Segoe UI',sans-serif;padding:20px;max-width:1400px;margin:0 auto}
@@ -58,6 +58,9 @@ button:hover{background:#00e6b8;transform:scale(1.02);box-shadow:0 0 15px #00e6b
 .num-chip.next-plain{background:#151515;color:#777;border:1px solid #2a2a2a}
 .num-chip.combined{background:#2a1a3a;color:#c39bd3;border:1px solid #9b59b6}
 .num-chip.combined-hit{background:#9b59b6;color:#000;box-shadow:0 0 8px #9b59b6}
+.num-chip.combo{background:#0a2a1a;color:#00e6b8;border:1px solid #00e6b8;font-weight:900}
+.num-chip.combo-hit{background:#00e6b8;color:#000;box-shadow:0 0 8px #00e6b8}
+.num-chip.combo-bonus{background:#ff6b6b;color:#fff;box-shadow:0 0 8px #ff6b6b}
 .num-chip .origin-bonus{position:absolute;top:-6px;right:-4px;background:#ff6b6b;color:#fff;font-size:9px;padding:0 3px;border-radius:8px;font-weight:900;line-height:1.3}
 .freq-container{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
 .freq-box{border-radius:10px;padding:12px 15px;overflow-x:auto}
@@ -72,11 +75,23 @@ button:hover{background:#00e6b8;transform:scale(1.02);box-shadow:0 0 15px #00e6b
 .freq-cell{text-align:center;padding:2px 0}
 .legend{font-size:11px;color:#888;text-align:center;margin-top:12px;line-height:1.8}
 .shuffle-note{color:#f39c12;font-size:11px;text-align:center;margin-bottom:8px;font-weight:bold}
+.combo-summary{background:linear-gradient(135deg,#0a1a0a,#0a2a1a);border:3px solid #00e6b8;border-radius:10px;padding:12px 15px;margin:12px 0;overflow-x:auto}
+.combo-summary h3{color:#00e6b8;font-size:14px;text-align:center;margin-bottom:10px;border-bottom:1px solid #00e6b8;padding-bottom:6px}
+.combo-row{font-family:'Consolas',monospace;font-size:13px;padding:4px 8px;border-bottom:1px solid #1a2a1a;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.combo-row:hover{background:#1a2a2a}
+.combo-row .crround{color:#f39c12;font-weight:bold;min-width:55px}
+.combo-row .croff{color:#888;font-size:11px;min-width:55px}
+.combo-row .crnums{flex:1;min-width:200px}
+.combo-row .crnums .num-chip{margin:0 2px}
+.combo-row .crhit{font-size:11px;font-weight:bold}
+.combo-row .crhit.good{color:#2ecc71}
+.combo-row .crhit.meh{color:#f39c12}
+.combo-row .crhit.bad{color:#666}
 </style>
 </head>
 <body>
 
-<h1>🎯 유사회차 분석 (v106 · 잔여/다음회차 랜덤 배치)</h1>
+<h1>🎯 유사회차 분석 (v109 · 조합 요약 당번 표시)</h1>
 
 <div class="filters">
 <div class="filter-group"><label>📅 예상</label><input type="number" id="baseRound" min="1" max="9999" style="width:80px;"></div>
@@ -106,7 +121,7 @@ button:hover{background:#00e6b8;transform:scale(1.02);box-shadow:0 0 15px #00e6b
 <button onclick="reshuffle()" class="shuffle-btn">🔄 번호 섞기</button>
 </div>
 
-<div class="result-area" id="resultArea"><div class="loading">🟢 모드를 선택하세요<br><br><span style="font-size:13px;color:#888;">유사회차 탐색 · 잔여/다음회차 랜덤 배치 · 중복순위 · 답 유출 방지</span></div></div>
+<div class="result-area" id="resultArea"><div class="loading">🟢 모드를 선택하세요<br><br><span style="font-size:13px;color:#888;">잔여 ∪ 다음회차잔여 → 회차별 1조합 · 조합 요약 당번 초록 표시 · 중복순위 · 랜덤 배치</span></div></div>
 
 <script>
 'use strict';
@@ -121,7 +136,6 @@ let _mode = null;
 let _executedBase = null;
 let _shuffleSeed = (Math.random() * 1e9) | 0;
 
-// 시드 기반 PRNG (mulberry32)
 function mulberry32(a) {
     return function() {
         a |= 0; a = a + 0x6D2B79F5 | 0;
@@ -181,9 +195,31 @@ function findTrueSimilar(baseRound, startRound, matchSet, topN, offset) {
             else { bonusOriginNums.add(bonus); }
         }
         residual.sort((a,b)=>a-b);
+
         const isBaseNextRound = (r + 1 === baseRound);
         const nextWin = isBaseNextRound ? null : getWinning(r + 1);
-        results.push({ round: r, nums, bonus, matchCount, similarity: Math.round(totalSim*1000)/1000, residual, deleted, bonusOriginNums, nextWin, isBaseNextRound });
+        let nextResidual = null;
+        const nextBonusOrigin = new Set();
+        if (nextWin) {
+            nextResidual = nextWin.main.filter(n => !deletedSet.has(n));
+            if (nextWin.bonus != null) {
+                if (!nextResidual.includes(nextWin.bonus)) {
+                    nextResidual.push(nextWin.bonus);
+                    nextBonusOrigin.add(nextWin.bonus);
+                } else {
+                    nextBonusOrigin.add(nextWin.bonus);
+                }
+            }
+            nextResidual.sort((a,b)=>a-b);
+        }
+
+        results.push({
+            round: r, nums, bonus, matchCount,
+            similarity: Math.round(totalSim*1000)/1000,
+            residual, deleted, bonusOriginNums,
+            nextWin, nextResidual, nextBonusOrigin,
+            isBaseNextRound
+        });
     }
     results.sort((a, b) => b.similarity - a.similarity || b.round - a.round);
     return { similar: results.slice(0, topN), ref, refRound };
@@ -215,35 +251,16 @@ function render() {
         offsetResults.push({ offset: off, ...result });
         for (const s of result.similar) {
             s.residual.forEach(n => residualFreq[n] = (residualFreq[n] || 0) + 1);
-            if (s.nextWin) {
-                s.nextWin.main.forEach(n => nextFreq[n] = (nextFreq[n] || 0) + 1);
-                nextBonusFreq[s.nextWin.bonus] = (nextBonusFreq[s.nextWin.bonus] || 0) + 1;
+            if (s.nextResidual && s.nextResidual.length > 0) {
+                s.nextResidual.forEach(n => nextFreq[n] = (nextFreq[n] || 0) + 1);
+                if (s.nextWin && s.nextWin.bonus != null && s.nextResidual.includes(s.nextWin.bonus)) {
+                    nextBonusFreq[s.nextWin.bonus] = (nextBonusFreq[s.nextWin.bonus] || 0) + 1;
+                }
             }
         }
     }
 
-    let html = '';
-
-    if (isPredict) {
-        html += `<div class="banner-predict">🔮 예측 — base=<b>${base}</b> | 오프셋=<b>${offsets.join(',')}</b> | 일치=<b>${matchLabel}</b> | 개수=<b>${topN}</b></div>`;
-    } else {
-        html += `<div class="banner-verify">✅ 검증 — base=<b>${base}</b> | 오프셋=<b>${offsets.join(',')}</b> | 일치=<b>${matchLabel}</b> | 개수=<b>${topN}</b></div>`;
-    }
-
-    if (isPredict) {
-        html += `<div class="predict"><div class="ptitle">🔮 ${base}회 예측</div><div class="pnums">?? · ?? · ?? · ?? · ?? · ?? + ??</div></div>`;
-    } else if (winMain) {
-        html += `<div class="winning"><div class="wtitle">✅ ${base}회 당첨</div><div class="wnums">${winMain.map(n=>String(n).padStart(2,'0')).join(' · ')}<span class="wbonus">+ ${String(winBonus).padStart(2,'0')}</span></div></div>`;
-    }
-
-    const residualSorted = Object.entries(residualFreq).map(([n, c]) => ({ num: parseInt(n), count: c, bonusCount: 0 })).sort((a, b) => b.count - a.count || a.num - b.num);
-    const nextSorted = Object.entries(nextFreq).map(([n, c]) => ({ num: parseInt(n), count: c, bonusCount: nextBonusFreq[n] || 0 })).sort((a, b) => b.count - a.count || a.num - b.num);
-
-    // ===== 랜덤 배치 (시드 기반, 필터 변경해도 유지) =====
-    const residualDisplay = shuffleWithSeed(residualSorted, _shuffleSeed ^ 0x1111);
-    const nextDisplay = shuffleWithSeed(nextSorted, _shuffleSeed ^ 0x2222);
-
-    // ===== 중복순위: 잔여번호 + 다음회차(본번호+보너스) 합산 (정렬 유지) =====
+    // ===== 중복순위 (합산 빈도) 먼저 계산 =====
     const combinedMap = {};
     const bump = (n, key, c = 1) => {
         const k = +n;
@@ -256,6 +273,81 @@ function render() {
     const combinedSorted = Object.values(combinedMap)
         .map(x => ({ ...x, count: x.res + x.next + x.bonus }))
         .sort((a, b) => b.count - a.count || a.num - b.num);
+    const rankMap = {};
+    combinedSorted.forEach((x, i) => { rankMap[x.num] = i; });
+
+    // ===== 조합 생성 함수 =====
+    function buildCombo(residual, nextResidual) {
+        const u = [...new Set([...(residual || []), ...(nextResidual || [])])];
+        u.sort((a, b) => (rankMap[a] ?? 9999) - (rankMap[b] ?? 9999));
+        const picked = u.slice(0, 6);
+        picked.sort((a, b) => a - b);
+        return picked;
+    }
+
+    let html = '';
+    if (isPredict) {
+        html += `<div class="banner-predict">🔮 예측 — base=<b>${base}</b> | 오프셋=<b>${offsets.join(',')}</b> | 일치=<b>${matchLabel}</b> | 개수=<b>${topN}</b></div>`;
+    } else {
+        html += `<div class="banner-verify">✅ 검증 — base=<b>${base}</b> | 오프셋=<b>${offsets.join(',')}</b> | 일치=<b>${matchLabel}</b> | 개수=<b>${topN}</b></div>`;
+    }
+
+    if (isPredict) {
+        html += `<div class="predict"><div class="ptitle">🔮 ${base}회 예측</div><div class="pnums">?? · ?? · ?? · ?? · ?? · ?? + ??</div></div>`;
+    } else if (winMain) {
+        html += `<div class="winning"><div class="wtitle">✅ ${base}회 당첨</div><div class="wnums">${winMain.map(n=>String(n).padStart(2,'0')).join(' · ')}<span class="wbonus">+ ${String(winBonus).padStart(2,'0')}</span></div></div>`;
+    }
+
+    // ===== 전체 조합 수집 (회차별 1조합) =====
+    const allCombos = [];
+    for (const { offset, similar } of offsetResults) {
+        for (const s of similar) {
+            const combo = buildCombo(s.residual, s.nextResidual);
+            const hits = (!isPredict && winMain) ? combo.filter(n => winMain.includes(n)).length : null;
+            const bonusHit = !isPredict && winBonus !== null && combo.includes(winBonus);
+            allCombos.push({ round: s.round, off: offset, combo, hits, bonusHit });
+        }
+    }
+
+    // ===== 조합 요약 박스 (당번 초록 표시) =====
+    if (allCombos.length > 0) {
+        const total = allCombos.length;
+        let sumHit = 0, bonusCnt = 0, ranked = [];
+        if (!isPredict) {
+            ranked = allCombos.slice().sort((a, b) => (b.hits + (b.bonusHit ? 1 : 0)) - (a.hits + (a.bonusHit ? 1 : 0)));
+            for (const c of allCombos) {
+                if (c.hits != null) sumHit += c.hits;
+                if (c.bonusHit) bonusCnt++;
+            }
+        }
+        const display = isPredict ? allCombos : ranked;
+        html += `<div class="combo-summary">
+            <h3>🎲 회차별 조합 (잔여 ∪ 다음회차잔여 → 중복순위 상위 6개) · 총 ${total}조합${!isPredict ? ` · 평균 당첨 ${(sumHit/total).toFixed(2)}개 · 보너스 포함 ${bonusCnt}조합` : ''}</h3>
+            ${display.map(x => {
+                const cls = x.hits == null ? '' : (x.hits >= 4 ? 'good' : (x.hits >= 2 ? 'meh' : 'bad'));
+                const hitLabel = x.hits == null ? '' : `당첨 ${x.hits}개${x.bonusHit ? ' +B' : ''}`;
+                return `<div class="combo-row">
+                    <span class="crround">${x.round}</span>
+                    <span class="croff">off ${x.off>0?'+':''}${x.off}</span>
+                    <span class="crnums">${x.combo.map(n => {
+                        const isHit = !isPredict && winMain && winMain.includes(n);
+                        const isBonusHit = !isPredict && winBonus !== null && n === winBonus;
+                        const pad = String(n).padStart(2,'0');
+                        if (isHit) return `<span class="num-chip combo-hit">${pad}</span>`;
+                        if (isBonusHit) return `<span class="num-chip combo-bonus">${pad}</span>`;
+                        return `<span class="num-chip combo">${pad}</span>`;
+                    }).join('')}</span>
+                    ${hitLabel ? `<span class="crhit ${cls}">${hitLabel}</span>` : ''}
+                </div>`;
+            }).join('')}
+        </div>`;
+    }
+
+    const residualSorted = Object.entries(residualFreq).map(([n, c]) => ({ num: parseInt(n), count: c, bonusCount: 0 })).sort((a, b) => b.count - a.count || a.num - b.num);
+    const nextSorted = Object.entries(nextFreq).map(([n, c]) => ({ num: parseInt(n), count: c, bonusCount: nextBonusFreq[n] || 0 })).sort((a, b) => b.count - a.count || a.num - b.num);
+
+    const residualDisplay = shuffleWithSeed(residualSorted, _shuffleSeed ^ 0x1111);
+    const nextDisplay = shuffleWithSeed(nextSorted, _shuffleSeed ^ 0x2222);
 
     const makeChip = (item, type) => {
         const pad = String(item.num).padStart(2, '0');
@@ -285,25 +377,23 @@ function render() {
         if (sorted.length === 0) return '<span style="color:#666;font-size:11px">없음</span>';
         return `<div class="freq-horizontal-grid">${sorted.map(x => `<div class="freq-cell">${makeChip(x, type)}</div>`).join('')}</div>`;
     };
-
     const makeCombinedGrid = (sorted) => {
         if (sorted.length === 0) return '<span style="color:#666;font-size:11px">없음</span>';
         return `<div class="freq-horizontal-grid">${sorted.map(x => `<div class="freq-cell">${makeCombinedChip(x)}</div>`).join('')}</div>`;
     };
 
-    html += `<div class="shuffle-note">🔀 잔여 · 다음회차 박스는 <b>무작위 배치</b> (🔄 번호 섞기 버튼으로 재배치)</div>`;
-
+    html += `<div class="shuffle-note">🔀 잔여 · 다음회차(잔여만) 박스는 <b>무작위 배치</b> (🔄 번호 섞기 버튼으로 재배치)</div>`;
     html += `<div class="freq-container">
         <div class="freq-box residual">
             <div class="freq-box-title">🎯 잔여번호 (랜덤 배치 · ×N = 빈도)</div>
             <div>${makeHorizontalGrid(residualDisplay, 'residual')}</div>
         </div>
         <div class="freq-box next">
-            <div class="freq-box-title">📅 다음회차 (랜덤 배치 · ☆N = 보너스)</div>
+            <div class="freq-box-title">📅 다음회차 잔여번호 (랜덤 배치 · ☆N = 보너스)</div>
             <div>${makeHorizontalGrid(nextDisplay, 'next')}</div>
         </div>
         <div class="freq-box combined">
-            <div class="freq-box-title">🔢 중복순위 — 잔여 + 다음회차 합산 (가로 6개/줄)</div>
+            <div class="freq-box-title">🔢 중복순위 — 잔여 + 다음회차(잔여) 합산 (가로 6개/줄)</div>
             <div>${makeCombinedGrid(combinedSorted)}</div>
         </div>
     </div>`;
@@ -322,8 +412,9 @@ function render() {
         html += `<table class="sim-table"><thead><tr>
             <th style="width:50px">회차</th>
             <th style="width:190px">유사회차</th>
-            <th style="width:220px">잔여번호</th>
-            <th style="width:220px">다음회차</th>
+            <th style="width:200px">잔여번호</th>
+            <th style="width:190px">다음회차(잔여)</th>
+            <th style="width:200px">🎲 조합 (잔여∪다음잔여)</th>
             <th style="width:50px">일치</th>
             <th style="width:50px">유사</th>
         </tr></thead><tbody>`;
@@ -346,25 +437,29 @@ function render() {
             let nextHtml;
             if (s.isBaseNextRound) {
                 nextHtml = `<span style="color:#3498db;font-size:11px;font-weight:bold">🔮 대상회차 (숨김)</span>`;
-            } else if (s.nextWin) {
-                const nextChips = s.nextWin.main.map(n => {
+            } else if (s.nextResidual && s.nextResidual.length > 0) {
+                nextHtml = s.nextResidual.map(n => {
                     const pad = String(n).padStart(2,'0');
-                    const isBaseHit = winMain && winMain.includes(n);
                     const inResidual = s.residual.includes(n);
-                    if (isBaseHit) return `<span class="num-chip hit">${pad}</span>`;
-                    if (inResidual) return `<span class="num-chip next-residual">${pad}</span>`;
-                    return `<span class="num-chip next-plain">${pad}</span>`;
+                    const isBonusOrigin = s.nextBonusOrigin.has(n);
+                    const originMark = isBonusOrigin ? '<span class="origin-bonus">☆</span>' : '';
+                    if (inResidual) return `<span class="num-chip next-residual">${pad}${originMark}</span>`;
+                    return `<span class="num-chip next-plain">${pad}${originMark}</span>`;
                 }).join('');
-                const nb = s.nextWin.bonus;
-                let nbHtml;
-                if (!isPredict && winBonus !== null && nb === winBonus) nbHtml = `<span class="num-chip bonus-hit" style="font-size:10px;margin-left:3px">${String(nb).padStart(2,'0')}</span>`;
-                else if (!isPredict && winMain && winMain.includes(nb)) nbHtml = `<span class="num-chip hit" style="font-size:10px;margin-left:3px">${String(nb).padStart(2,'0')}</span>`;
-                else if (s.residual.includes(nb)) nbHtml = `<span class="num-chip next-residual" style="font-size:10px;margin-left:3px">${String(nb).padStart(2,'0')}</span>`;
-                else nbHtml = `<span style="color:#ff6b6b;font-size:10px;margin-left:3px">+${String(nb).padStart(2,'0')}</span>`;
-                nextHtml = nextChips + nbHtml;
             } else {
                 nextHtml = `<span style="color:#666;font-size:11px">-</span>`;
             }
+
+            // ===== 조합 =====
+            const combo = buildCombo(s.residual, s.nextResidual);
+            const comboHtml = combo.map(n => {
+                const isHit = !isPredict && winMain && winMain.includes(n);
+                const isBonusHit = !isPredict && winBonus !== null && n === winBonus;
+                const pad = String(n).padStart(2,'0');
+                if (isHit) return `<span class="num-chip combo-hit">${pad}</span>`;
+                if (isBonusHit) return `<span class="num-chip combo-bonus">${pad}</span>`;
+                return `<span class="num-chip combo">${pad}</span>`;
+            }).join('');
 
             html += `<tr>
                 <td class="rround">${s.round}</td>
@@ -376,6 +471,7 @@ function render() {
                 }).join('')} <span style="color:#ff6b6b;font-size:10px">+${s.bonus}</span></td>
                 <td>${residualHtml}</td>
                 <td>${nextHtml}</td>
+                <td>${comboHtml}</td>
                 <td style="color:#f39c12;font-weight:bold">${s.matchCount}개</td>
                 <td style="color:#9b59b6;font-size:11px">${s.similarity.toFixed(2)}</td>
             </tr>`;
@@ -384,9 +480,9 @@ function render() {
     }
 
     html += `<div class="legend">
-        <b style="color:#ffd700">잔여번호</b> = 기준회차 본번호 제외 + 유사차 보너스 포함 · <b style="color:#4da3ff">다음회차</b> = 유사차의 다음 회차 실제 당번 (🔮 = 예측 대상 회차, 숨김)<br>
-        <b style="color:#f39c12">🔀 랜덤 배치</b> = 잔여/다음회차 박스는 무작위 순서 (🔄 버튼으로 재배치) · <b>×N</b> = 등장 횟수<br>
-        <b style="color:#9b59b6">중복순위</b> = 잔여 + 다음회차(본번호+보너스) 합산 빈도 (정렬 유지) · 칩 아래 <b>a+b</b> = 잔여+다음 내역<br>
+        <b style="color:#ffd700">잔여번호</b> = 기준회차 본번호 제외 + 유사차 보너스 포함 · <b style="color:#4da3ff">다음회차(잔여)</b> = 다음회차 당번 중 기준회차 본번호 제외 + 보너스 포함<br>
+        <b style="color:#00e6b8">🎲 조합</b> = <b>(잔여번호 ∪ 다음회차잔여)</b> 에서 <b>중복순위(합산빈도) 상위 6개</b> · 회차당 1조합 (조합 요약에서 당번은 초록 채움, 보너스는 빨강)<br>
+        <b style="color:#9b59b6">중복순위</b> = 잔여 + 다음회차(잔여) 합산 빈도 · <b>×N</b> = 합계 · 칩 아래 <b>a+b</b> = 잔여+다음 내역<br>
         <b style="color:#ff6b6b">☆</b> = 보너스 출처 · <b style="color:#666">회색 취소선</b> = 기준회차 본번호 (삭제 대상)
     </div>`;
 
@@ -436,7 +532,7 @@ window.onload = function() {
     document.getElementById('topCountDisplay').textContent = '20';
     document.querySelectorAll('.refOffset').forEach(el => { el.checked = el.value === '-1'; });
     document.querySelectorAll('.matchOption').forEach(el => { el.checked = el.value === '0'; });
-    console.log('🟢 v106 로드 · 잔여/다음회차 랜덤 배치 + 중복순위');
+    console.log('🟢 v109 로드 · 조합 요약 당번 초록 표시');
 };
 </script>
 </body>
