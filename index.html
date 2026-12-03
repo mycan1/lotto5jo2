@@ -2,211 +2,84 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>🎯 유사회차 분석 (v122 · 2곳이상공통/합산 10조합 + 번호 연관 당번표시 + 1~45 다음회차 전이)</title>
+<title>🎯 개선된 압축 12수 &amp; 12수 기반 10조합 분석기 (회귀 동점 우선)</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#0a0a0a;color:#fff;font-family:'Segoe UI',sans-serif;padding:20px;max-width:1400px;margin:0 auto}
-h1{color:#ffd700;text-align:center;border-bottom:3px solid #ffd700;padding-bottom:10px;margin-bottom:20px;font-size:26px}
-.filters{background:#1a1a1a;border:2px solid #ffd700;border-radius:15px;padding:14px 18px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
-.filter-group{display:flex;flex-direction:column;gap:3px}
-.filter-group label{color:#ffd700;font-size:11px;font-weight:bold}
-.filter-group input,.filter-group select{padding:5px 10px;border-radius:6px;border:1px solid #555;background:#2a2a2a;color:#fff;font-size:13px}
-.filter-group input[type="number"]{width:80px}
-.filter-group input[type="range"]{width:100px;padding:0;background:transparent;accent-color:#ffd700}
-.filter-group .range-value{color:#ffd700;font-weight:bold;font-size:14px;min-width:25px;display:inline-block;text-align:center}
-.filter-group .offset-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.filter-group .offset-group label{color:#ddd;font-size:12px;font-weight:normal;display:flex;align-items:center;gap:3px;cursor:pointer;background:#2a2a2a;padding:4px 9px;border-radius:8px;border:1px solid #555}
-.filter-group .offset-group label:has(input:checked){background:#3a2a0a;border-color:#ffd700;color:#ffd700}
-.filter-group .offset-group label input{width:14px;height:14px}
-.match-group{background:#2a1a0a;border:1px solid #f39c12;border-radius:8px;padding:5px 9px}
-.match-group>label{color:#f39c12;font-size:11px}
-.match-group .offset-group label{font-size:11px;padding:3px 7px}
-.match-group .offset-group label:has(input:checked[value="0"]){background:#3a0a0a;border-color:#ff0055;color:#ff0055}
-button{background:#ffd700;color:#000;border:none;border-radius:20px;padding:7px 18px;font-weight:bold;font-size:14px;cursor:pointer;transition:all .2s}
-button:hover{background:#00e6b8;transform:scale(1.02);box-shadow:0 0 15px #00e6b8}
-.mode-btns{display:flex;gap:12px;margin-bottom:16px}
-.predict-mode-btn{background:linear-gradient(135deg,#3498db,#9b59b6);color:#fff;flex:1;padding:12px;border-radius:25px;font-size:16px;border:2px solid #fff;box-shadow:0 0 20px rgba(52,152,219,.5)}
-.verify-mode-btn{background:linear-gradient(135deg,#2ecc71,#00e6b8);color:#000;flex:1;padding:12px;border-radius:25px;font-size:16px;border:2px solid #fff;box-shadow:0 0 20px rgba(46,204,113,.5)}
-.shuffle-btn{background:linear-gradient(135deg,#f39c12,#ffd700);color:#000;flex:0 0 auto;padding:12px 20px;border-radius:25px;font-size:14px;border:2px solid #fff}
-.result-area{background:#1a1a1a;border:2px solid #ffd700;border-radius:12px;padding:15px;overflow-x:auto;min-height:120px}
-.loading{text-align:center;padding:40px;color:#aaa;font-size:18px}
-.banner-predict{background:linear-gradient(135deg,#1a0a2a,#0a1a2a);border:3px solid #3498db;border-radius:10px;padding:12px 18px;margin:8px 0;text-align:center;color:#3498db;font-size:15px;font-weight:bold}
-.banner-verify{background:linear-gradient(135deg,#0a1a0a,#0a2a1a);border:3px solid #2ecc71;border-radius:10px;padding:12px 18px;margin:8px 0;text-align:center;color:#2ecc71;font-size:15px;font-weight:bold}
-.inter-box{background:linear-gradient(135deg,#1c1404,#0d0f18);border:2px solid #ffd700;border-radius:12px;padding:12px 15px;margin:10px 0}
-.inter-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid #ffd700}
-.inter-title{color:#ffd700;font-weight:900;font-size:14px}
-.inter-pool{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:11px;color:#ccc}
-.inter-pool-chip{display:inline-block;padding:2px 6px;border-radius:8px;background:#222233;color:#ddd;font-family:'Consolas',monospace;font-weight:bold}
-.inter-pool-chip.win-hit{background:#2ecc71;color:#000}
-.inter-pool-chip.win-bonus{background:#ff6b6b;color:#fff}
-.inter-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
-@media (max-width:800px){.inter-grid{grid-template-columns:1fr}}
-.inter-combo-row{background:#0b0c12;border:1px solid #2a2d3d;border-radius:8px;padding:6px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:'Consolas',monospace;font-size:12px}
-.inter-idx{color:#ffd700;font-weight:900;min-width:44px}
-.inter-nums{display:flex;gap:4px;flex-wrap:wrap}
-.inter-hit{font-size:11px;font-weight:bold;white-space:nowrap}
-.inter-hit.good{color:#2ecc71}
-.inter-hit.meh{color:#f39c12}
-.inter-hit.bad{color:#777}
-.compress-box{background:linear-gradient(135deg,#261b05,#140f02);border:2px solid #ffd700;border-radius:10px;padding:10px 14px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
-.compress-title{color:#ffd700;font-weight:900;font-size:13px}
-.compress-sub{color:#bbb;font-size:11px;font-weight:normal;display:block;margin-top:2px}
-.compress-chips{display:flex;gap:6px;flex-wrap:wrap}
-.compress-chip{display:inline-flex;flex-direction:column;align-items:center;padding:4px 9px;border-radius:10px;font-weight:900;font-size:13px;background:#3a2a0a;color:#ffd700;border:1px solid #ffd700;font-family:'Consolas',monospace;line-height:1.15}
-.compress-chip.trans-pick{background:#0b2429;color:#00e6b8;border-color:#00e6b8}
-.compress-chip .sc{font-size:9px;color:#ccc;font-weight:normal}
-.compress-chip.hit{background:#2ecc71;color:#000;border-color:#fff}
-.compress-chip.hit .sc{color:#053b1c;font-weight:bold}
-.compress-chip.bonus-hit{background:#ff6b6b;color:#fff;border-color:#fff}
-.compress-chip.bonus-hit .sc{color:#ffe066;font-weight:bold}
-.winning{background:linear-gradient(135deg,#0a2a1a,#0a1a0a);border:3px solid #2ecc71;border-radius:10px;padding:12px 18px;margin:8px 0;text-align:center}
-.winning .wtitle{color:#2ecc71;font-size:16px;font-weight:bold;margin-bottom:6px}
-.winning .wnums{color:#2ecc71;font-size:24px;font-weight:900;letter-spacing:3px}
-.winning .wbonus{color:#ff6b6b;font-size:16px;font-weight:bold;margin-left:12px}
-.predict{background:linear-gradient(135deg,#1a0a2a,#0a1a2a);border:3px solid #3498db;border-radius:10px;padding:20px;margin:8px 0;text-align:center}
-.predict .ptitle{color:#3498db;font-size:16px;font-weight:bold;margin-bottom:8px}
-.predict .pnums{color:#3498db;font-size:26px;font-weight:900;letter-spacing:6px;opacity:.4}
-.section{background:#0a0a0a;border:2px solid #3498db;border-radius:10px;padding:12px 15px;margin:12px 0;overflow-x:auto}
-.section-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:8px;margin-bottom:8px;border-bottom:2px solid #3498db}
-.section-title{color:#3498db;font-weight:bold;font-size:15px}
-.section-count{font-size:12px;color:#888}
-.base-nums{margin-bottom:8px;font-size:13px}
-.sim-table{width:100%;border-collapse:collapse;font-size:12px}
-.sim-table th{color:#ffd700;font-size:11px;padding:5px 8px;text-align:left;border-bottom:1px solid #333;font-weight:bold}
-.sim-table td{padding:4px 8px;border-bottom:1px solid #1a1a1a;vertical-align:middle;font-family:'Consolas',monospace;white-space:nowrap}
-.sim-table tr:hover{background:#1a1a2a}
-.sim-table .rround{color:#f39c12;font-weight:bold;font-size:13px}
-.num-chip{display:inline-block;padding:2px 7px;border-radius:10px;margin:1px;font-weight:bold;font-size:12px;background:#1a1a2a;color:#ddd;min-width:24px;text-align:center;position:relative}
-.num-chip.pos{outline:2px solid #ffd700;outline-offset:-1px}
-.num-chip.hit{background:#2ecc71;color:#000;box-shadow:0 0 8px #2ecc71}
-.num-chip.bonus-hit{background:#ff6b6b;color:#fff;box-shadow:0 0 8px #ff6b6b}
-.num-chip.deleted{background:#3a0a0a;color:#666;text-decoration:line-through;opacity:.6}
-.num-chip.residual{background:#2a2a0a;color:#ffd700}
-.num-chip.next-residual{background:#0a1a2a;color:#4da3ff;border:1px solid #4da3ff}
-.num-chip.next-plain{background:#151515;color:#777;border:1px solid #2a2a2a}
-.num-chip.combined{background:#2a1a3a;color:#c39bd3;border:1px solid #9b59b6}
-.num-chip.combined-hit{background:#9b59b6;color:#000;box-shadow:0 0 8px #9b59b6}
-.num-chip.combo{background:#0a2a1a;color:#00e6b8;border:1px solid #00e6b8;font-weight:900}
-.num-chip.combo-hit{background:#00e6b8;color:#000;box-shadow:0 0 8px #00e6b8}
-.num-chip.combo-bonus{background:#ff6b6b;color:#fff;box-shadow:0 0 8px #ff6b6b}
-.num-chip .origin-bonus{position:absolute;top:-6px;right:-4px;background:#ff6b6b;color:#fff;font-size:9px;padding:0 3px;border-radius:8px;font-weight:900;line-height:1.3}
-.freq-container{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
-.freq-box{border-radius:10px;padding:12px 15px;overflow-x:auto}
-.freq-box-title{font-weight:900;font-size:14px;margin-bottom:10px;text-align:center;border-bottom:2px solid;padding-bottom:6px}
-.freq-box.residual{background:linear-gradient(135deg,#2a2a0a,#1a1a00);border:3px solid #ffd700}
-.freq-box.residual .freq-box-title{color:#ffd700;border-color:#ffd700}
-.freq-box.next{background:linear-gradient(135deg,#0a1a2a,#001a1a);border:3px solid #4da3ff}
-.freq-box.next .freq-box-title{color:#4da3ff;border-color:#4da3ff}
-.freq-box.combined{background:linear-gradient(135deg,#1a0a2a,#0a1a2a);border:3px solid #9b59b6;grid-column:1/-1}
-.freq-box.combined .freq-box-title{color:#9b59b6;border-color:#9b59b6}
-.freq-box.trans-box{background:linear-gradient(135deg,#0b2226,#061316);border:3px solid #00e6b8;grid-column:1/-1}
-.freq-box.trans-box .freq-box-title{color:#00e6b8;border-color:#00e6b8}
-.trans-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:11px;font-family:'Consolas',monospace}
-.trans-card{background:#0e1b1e;border:1px solid #1f4d54;border-radius:6px;padding:5px 7px;line-height:1.35}
-.trans-card b{color:#00e6b8}
-.freq-horizontal-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
-.freq-cell{text-align:center;padding:2px 0}
-.legend{font-size:11px;color:#888;text-align:center;margin-top:12px;line-height:1.8}
-.shuffle-note{color:#f39c12;font-size:11px;text-align:center;margin-bottom:8px;font-weight:bold}
-.combo-summary{background:linear-gradient(135deg,#0a1a0a,#0a2a1a);border:3px solid #00e6b8;border-radius:10px;padding:12px 15px;margin:12px 0;overflow-x:auto}
-.combo-summary h3{color:#00e6b8;font-size:14px;text-align:center;margin-bottom:10px;border-bottom:1px solid #00e6b8;padding-bottom:6px}
-.combo-row{font-family:'Consolas',monospace;font-size:13px;padding:4px 8px;border-bottom:1px solid #1a2a1a;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.combo-row:hover{background:#1a2a2a}
-.combo-row .crround{color:#f39c12;font-weight:bold;min-width:55px}
-.combo-row .croff{color:#888;font-size:11px;min-width:55px}
-.combo-row .crtag{font-size:10px;padding:1px 6px;border-radius:6px;font-weight:bold}
-.combo-row .crtag.main{background:#1a3a2a;color:#00e6b8;border:1px solid #00e6b8}
-.combo-row .crtag.mid{background:#2a1a3a;color:#d2b4de;border:1px solid #9b59b6}
-.combo-row .crnums{flex:1;min-width:200px}
-.combo-row .crnums .num-chip{margin:0 2px}
-.combo-row .crhit{font-size:11px;font-weight:bold}
-.combo-row .crhit.good{color:#2ecc71}
-.combo-row .crhit.meh{color:#f39c12}
-.combo-row .crhit.bad{color:#666}
-.assoc-area{background:#12121a;border:2px solid #f39c12;border-radius:12px;padding:12px 15px;margin-bottom:16px}
-.assoc-title{color:#f39c12;font-weight:900;font-size:14px;margin-bottom:8px;border-bottom:1px solid #f39c12;padding-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
-.assoc-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-.assoc-box{background:#0a0a0a;border:1px solid #555;border-radius:8px;padding:8px 10px}
-.assoc-box h4{font-size:12px;margin-bottom:6px;font-weight:900}
-.assoc-box.prev h4{color:#4da3ff}
-.assoc-box.next h4{color:#2ecc71}
-.assoc-box.sum h4{color:#ffd700}
-.assoc-list{display:flex;flex-wrap:wrap;gap:6px;padding-top:3px}
-.assoc-item{font-family:'Consolas',monospace;font-size:12px;padding:3px 8px;border-radius:8px;background:#1a1a2a;color:#ddd;font-weight:bold;position:relative;display:inline-flex;align-items:center;gap:2px}
-.assoc-item .c{color:#f39c12;font-size:10px;margin-left:2px}
-.assoc-item.hot{background:#3a2a0a;color:#ffd700;border:1px solid #ffd700;box-shadow:0 0 6px rgba(255,215,0,.4)}
-.assoc-item.hit{background:#2ecc71 !important;color:#000 !important;border:1px solid #fff !important;box-shadow:0 0 8px #2ecc71 !important}
-.assoc-item.hit .c{color:#053b1c !important;font-weight:900}
-.assoc-item.bonus-hit{background:#ff6b6b !important;color:#fff !important;border:1px solid #fff !important;box-shadow:0 0 8px #ff6b6b !important}
-.assoc-item.bonus-hit .c{color:#ffe066 !important;font-weight:900}
-.assoc-badge{position:absolute;top:-7px;right:-5px;background:#fff;color:#000;border:1px solid #000;font-size:8px;padding:0 3px;border-radius:6px;font-weight:900;line-height:1.25}
-.assoc-badge.bonus{background:#ffe066}
-.assoc-occ{margin-top:10px;font-size:11px;color:#888}
-.assoc-occ .combo-row{font-size:12px}
-.occ-num{display:inline-block;padding:1px 4px;border-radius:4px;margin:0 1px}
-.occ-num.hit{background:#2ecc71;color:#000;font-weight:900}
-.occ-num.bonus-hit{background:#ff6b6b;color:#fff;font-weight:900}
+body{background:#0b0d12;color:#f1f5f9;font-family:'Segoe UI',sans-serif;padding:24px;max-width:1100px;margin:0 auto}
+h1{color:#38bdf8;font-size:22px;margin-bottom:16px;padding-bottom:10px;border-bottom:2px solid #1e293b}
+.bar{background:#131824;border:1px solid #263147;border-radius:12px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:16px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;color:#94a3b8;font-weight:bold}
+.field input,.field select{background:#0b0f17;border:1px solid #334155;color:#fff;padding:6px 10px;border-radius:8px;font-size:13px}
+.field input{width:95px}
+.field select{min-width:175px}
+.btn{border:none;border-radius:10px;padding:8px 16px;font-weight:bold;font-size:13px;cursor:pointer;transition:.15s}
+.btn-primary{background:#38bdf8;color:#061018}
+.btn-primary:hover{background:#7dd3fc}
+.btn-verify{background:#22c55e;color:#05140a}
+.btn-verify:hover{background:#4ade80}
+.btn-method{background:#f59e0b;color:#140c00}
+.btn-method:hover{background:#fbbf24}
+.panel{background:#131824;border:1px solid #263147;border-radius:12px;padding:16px;margin-bottom:16px}
+.panel-title{font-size:14px;font-weight:900;color:#e2e8f0;margin-bottom:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.win-strip{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ball{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;font-weight:900;font-size:13px;background:#1e293b;color:#e2e8f0;border:1px solid #475569;font-family:'Consolas',monospace}
+.ball.hit{background:#22c55e;color:#041208;border-color:#bbf7d0;box-shadow:0 0 10px rgba(34,197,94,.5)}
+.ball.bonus{background:#ef4444;color:#fff;border-color:#fecaca}
+.ball.bonus-hit{background:#f97316;color:#fff;border-color:#fed7aa;box-shadow:0 0 10px rgba(249,115,22,.6)}
+.top12-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+@media (max-width:760px){.top12-grid{grid-template-columns:repeat(3,1fr)}}
+.cand-card{background:#0b0f17;border:1px solid #263147;border-radius:10px;padding:10px;text-align:center;position:relative}
+.cand-card.hit{border-color:#22c55e;background:#0a1f12}
+.cand-card.bonus-hit{border-color:#f97316;background:#241106}
+.cand-rank{position:absolute;top:5px;left:7px;font-size:10px;color:#64748b;font-family:'Consolas',monospace}
+.cand-score{font-size:11px;color:#38bdf8;margin-top:4px;font-family:'Consolas',monospace}
+.cand-meta{font-size:10px;color:#94a3b8;margin-top:2px}
+.combo-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media (max-width:760px){.combo-list{grid-template-columns:1fr}}
+.combo-item{background:#0b0f17;border:1px solid #263147;border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.combo-balls{display:flex;gap:5px;flex-wrap:wrap}
+.combo-balls .ball{width:28px;height:28px;font-size:12px}
+.badge{font-size:11px;font-weight:bold;padding:3px 8px;border-radius:999px;background:#1e293b;color:#cbd5e1;white-space:nowrap}
+.badge.good{background:#14532d;color:#86efac}
+.badge.mid{background:#422006;color:#fde047}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:7px 8px;border-bottom:1px solid #1e293b;text-align:left;font-family:'Consolas',monospace}
+th{color:#94a3b8;font-size:11px}
+.tag-in12{font-size:10px;padding:2px 6px;border-radius:6px;background:#0c4a6e;color:#7dd3fc;font-weight:bold}
+.empty{color:#64748b;text-align:center;padding:28px;font-size:14px}
 </style>
 </head>
 <body>
 
-<h1>🎯 유사회차 분석 (v122 · 2곳이상공통/합산 10조합 + 번호 연관 당번표시 + 1~45 다음회차 전이)</h1>
+<h1>🎯 개선된 압축 12수 &amp; 12수 기반 10조합 분석기</h1>
 
-<div class="filters">
-<div class="filter-group"><label>📅 예상</label><input type="number" id="baseRound" min="1" max="9999" style="width:80px;"></div>
-<div class="filter-group"><label>🔢 시작</label><input type="number" id="startRound" min="1" max="9999" style="width:80px;"></div>
-<div class="filter-group"><label>🧩 10조합 풀</label>
-<select id="poolMode">
-<option value="ge2" selected>2곳 이상 공통 (당번 생존↑)</option>
-<option value="sum">앞+뒤 합산 전체 (당번 최대)</option>
-<option value="3way">3곳 전부 교집합 (엄격)</option>
-</select></div>
-<div class="filter-group"><label>🔍 오프셋</label>
-<div class="offset-group">
-<label><input type="checkbox" class="refOffset" value="-1" checked> -1</label>
-<label><input type="checkbox" class="refOffset" value="-2" checked> -2</label>
-<label><input type="checkbox" class="refOffset" value="-3" checked> -3</label>
-<label><input type="checkbox" class="refOffset" value="-4"> -4</label>
-<label><input type="checkbox" class="refOffset" value="-5"> -5</label>
-</div></div>
-<div class="filter-group match-group"><label>🎯 일치</label>
-<div class="offset-group">
-<label><input type="checkbox" class="matchOption" value="0" checked> 0</label>
-<label><input type="checkbox" class="matchOption" value="1"> 1</label>
-<label><input type="checkbox" class="matchOption" value="2"> 2</label>
-<label><input type="checkbox" class="matchOption" value="3"> 3</label>
-<label><input type="checkbox" class="matchOption" value="4"> 4</label>
-</div></div>
-<div class="filter-group"><label>↕️ 중복순위</label>
-<select id="rankOrder">
-<option value="desc" selected>높은순 (다빈도)</option>
-<option value="asc">낮은순 (저빈도)</option>
-</select></div>
-<div class="filter-group"><label>🎚️ 중복감점</label>
-<select id="decayMode">
-<option value="2" selected>표준 분산 (감점 2)</option>
-<option value="4">강한 분산 (감점 4)</option>
-<option value="0">감점 없음 (기존)</option>
-</select></div>
-<div class="filter-group"><label>📊 개수</label><div style="display:flex;align-items:center;gap:4px;"><input type="range" id="topCount" min="3" max="40" step="1" value="20" style="width:100px;"><span class="range-value" id="topCountDisplay">20</span></div></div>
-<div class="filter-group"><label>🔎 연관번호</label>
-<div style="display:flex;gap:6px;align-items:center;">
-<input type="number" id="assocNum" min="1" max="45" value="3" style="width:70px;">
-<label style="color:#ddd;font-size:11px;display:flex;align-items:center;gap:3px;cursor:pointer;background:#2a2a2a;padding:4px 8px;border-radius:8px;border:1px solid #555;">
-<input type="checkbox" id="assocBonus" style="width:14px;height:14px;"> 보너스 포함
-</label>
-</div></div>
+<div class="bar">
+  <div class="field">
+    <label>기준 회차</label>
+    <input type="number" id="targetRound" min="1225" max="9999">
+  </div>
+  <div class="field">
+    <label>분석 범위 (최근 N회)</label>
+    <input type="number" id="windowSize" min="5" max="28" value="15">
+  </div>
+  <div class="field">
+    <label>압축 12수 → 10조합 방법</label>
+    <select id="comboMethod" onchange="onComboMethodChange()">
+      <option value="balanced" selected>균형 분산형 (12수×5회 균등)</option>
+      <option value="core">상위 코어형 (1~6위 중심 결합)</option>
+      <option value="spread">완전 분산형 (쌍·구간 중복 최소)</option>
+      <option value="cycle">회귀 주기 우선형 (2~8회 간격)</option>
+    </select>
+  </div>
+  <button class="btn btn-primary" onclick="runAnalysis('predict')">예측 분석</button>
+  <button class="btn btn-verify" onclick="runAnalysis('verify')">당번 검증</button>
+  <button class="btn btn-method" onclick="applyComboMethod()">10조합 생성</button>
 </div>
 
-<div class="assoc-area" id="assocArea"></div>
-
-<div class="mode-btns">
-<button onclick="runPredictionMode()" class="predict-mode-btn">🔮 예측모드</button>
-<button onclick="runVerifyMode()" class="verify-mode-btn">✅ 검증모드</button>
-<button onclick="reshuffle()" class="shuffle-btn">🔄 번호 섞기</button>
+<div id="output" class="panel">
+  <div class="empty">기준 회차와 10조합 방법을 선택한 뒤 <b>예측 분석</b> 또는 <b>당번 검증</b>을 누르세요.</div>
 </div>
-
-<div class="result-area" id="resultArea"><div class="loading">🟢 모드를 선택하세요<br><br><span style="font-size:13px;color:#888;">2곳 이상 공통 / 앞+뒤 합산 10조합 · 번호 연관 당번표시 · 1~45 다음회차 전이 모집</span></div></div>
 
 <script>
 'use strict';
@@ -243,940 +116,374 @@ const DATA = [
 [1224,27,45,9,18,44,21,28]
 ];
 
+const METHOD_LABELS = {
+  balanced: '균형 분산형 (12수×5회 균등)',
+  core: '상위 코어형 (1~6위 중심 결합)',
+  spread: '완전 분산형 (쌍·구간 중복 최소)',
+  cycle: '회귀 주기 우선형 (2~8회 간격)'
+};
+
 let _mode = null;
-let _executedBase = null;
-let _shuffleSeed = (Math.random() * 1e9) | 0;
+let _method = 'balanced';
 
-function mulberry32(a) {
-    return function() {
-        a |= 0; a = a + 0x6D2B79F5 | 0;
-        let t = Math.imul(a ^ a >>> 15, 1 | a);
-        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-        return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    };
+function getRow(round) {
+  return DATA.find(r => r[0] === round) || null;
 }
-function shuffleWithSeed(arr, seed) {
-    const r = mulberry32(seed);
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(r() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
+
+function getBand(num) {
+  if (num <= 10) return 0;
+  if (num <= 20) return 1;
+  if (num <= 30) return 2;
+  if (num <= 40) return 3;
+  return 4;
+}
+
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+// 6~9회 회귀 구간 동점 해소 우선도
+function getReturnTiePriority(item) {
+  if (item.lastGap >= 6 && item.lastGap <= 9) return 3;
+  if (item.lastGap >= 2 && item.lastGap <= 5) return 2;
+  if (item.lastGap > 9) return 1;
+  return 0;
+}
+
+// ===== 🎯 개선된 압축 12수 산출 엔진 =====
+function analyzeRound(targetRound, windowSize) {
+  const history = DATA
+    .filter(r => r[0] < targetRound)
+    .sort((a, b) => b[0] - a[0])
+    .slice(0, windowSize);
+
+  if (history.length < 3) return null;
+
+  const latestRow = history[0];
+  const latestMain = new Set(latestRow.slice(1, 7));
+  const latestBonus = latestRow[7];
+
+  const splitIdx = Math.min(4, Math.max(2, Math.floor(history.length / 2)));
+  const recentSlice = history.slice(0, splitIdx);
+  const olderSlice = history.slice(splitIdx);
+
+  const recentBandCnt = [0, 0, 0, 0, 0];
+  const olderBandCnt = [0, 0, 0, 0, 0];
+  recentSlice.forEach(r => r.slice(1, 7).forEach(n => recentBandCnt[getBand(n)]++));
+  olderSlice.forEach(r => r.slice(1, 7).forEach(n => olderBandCnt[getBand(n)]++));
+
+  const bandScale = [1, 1, 1, 1, 0.5];
+  const recentAvg = recentBandCnt.map((c, b) => (c / Math.max(recentSlice.length, 1)) / bandScale[b]);
+  const olderAvg = olderBandCnt.map((c, b) => (c / Math.max(olderSlice.length, 1)) / bandScale[b]);
+  const bandMomentum = [0, 1, 2, 3, 4].map(b => clamp((olderAvg[b] - recentAvg[b]) * 12, -8, 14));
+
+  const prev2All = history[1] ? new Set(history[1].slice(1, 8)) : new Set();
+
+  const stats = [];
+  for (let n = 1; n <= 45; n++) {
+    let freq = 0;
+    let recent5Hits = 0;
+    let lastGap = history.length + 1;
+    let coPrev2 = 0;
+
+    for (let idx = 0; idx < history.length; idx++) {
+      const main = history[idx].slice(1, 7);
+      const all7 = history[idx].slice(1, 8);
+      if (all7.includes(n)) {
+        const w = main.includes(n) ? 1.0 : 0.6;
+        freq += w;
+        if (idx < 5) recent5Hits += w;
+        if (lastGap === history.length + 1) lastGap = idx + 1;
+      }
+      if (all7.includes(n)) {
+        for (const p2 of prev2All) {
+          if (p2 !== n && all7.includes(p2)) coPrev2 += 0.5;
+        }
+      }
     }
-    return a;
-}
 
-function getWinning(round) {
-    const row = DATA.find(r => r[0] === round);
-    return row ? { main: row.slice(1, 7), bonus: row[7] } : null;
-}
-function getMaxDataRound() { return DATA.reduce((max, row) => Math.max(max, row[0]), 0); }
-function getMinDataRound() { return DATA.reduce((min, row) => Math.min(min, row[0]), Infinity); }
-function getCheckedOffsets() { return Array.from(document.querySelectorAll('.refOffset:checked')).map(el => parseInt(el.value, 10)); }
-function getCheckedMatches() { return Array.from(document.querySelectorAll('.matchOption:checked')).map(el => parseInt(el.value, 10)); }
-function getRankOrder() { const el = document.getElementById('rankOrder'); return el ? el.value : 'desc'; }
-function getDecayPenalty() { const el = document.getElementById('decayMode'); return el ? parseInt(el.value, 10) : 2; }
-function getPoolMode() { const el = document.getElementById('poolMode'); return el ? el.value : 'ge2'; }
-
-// ===== 🎯 연관번호 기준 앞·뒤·합산 목록 및 풀 산출 =====
-function computeAssocLists(target, includeBonus, baseRound, poolMode = 'ge2') {
-    const rows = DATA.filter(r => r[0] < baseRound).sort((a, b) => a[0] - b[0]);
-    const prevFreq = {}, nextFreq = {};
-    const occurrences = [];
-
-    for (let i = 0; i < rows.length; i++) {
-        const r = rows[i];
-        const main = r.slice(1, 7);
-        const bonus = r[7];
-        const isMain = main.includes(target);
-        const isBonus = bonus === target;
-        if (!isMain && !(includeBonus && isBonus)) continue;
-
-        const prev = rows[i - 1];
-        const next = rows[i + 1];
-        const prevNums = prev ? prev.slice(1, 7) : null;
-        const nextNums = next ? next.slice(1, 7) : null;
-
-        if (prevNums) prevNums.forEach(n => prevFreq[n] = (prevFreq[n] || 0) + 1);
-        if (nextNums) nextNums.forEach(n => nextFreq[n] = (nextFreq[n] || 0) + 1);
-
-        occurrences.push({ round: r[0], isMain, isBonus, prevNums, nextNums });
-    }
-
-    const sumFreq = {};
-    for (const [n, c] of Object.entries(prevFreq)) sumFreq[n] = (sumFreq[n] || 0) + c;
-    for (const [n, c] of Object.entries(nextFreq)) sumFreq[n] = (sumFreq[n] || 0) + c;
-
-    const mk = (obj) => Object.entries(obj)
-        .map(([n, c]) => ({ num: +n, count: c }))
-        .sort((a, b) => b.count - a.count || a.num - b.num);
-
-    const prevList = mk(prevFreq);
-    const nextList = mk(nextFreq);
-    const sumList = mk(sumFreq);
-
-    const prevSet = new Set(prevList.map(x => x.num));
-    const nextSet = new Set(nextList.map(x => x.num));
-    const sumSet = new Set(sumList.map(x => x.num));
-    const sumCountMap = new Map(sumList.map(x => [x.num, x.count]));
-
-    const allUnionNums = Array.from(new Set([...prevSet, ...nextSet, ...sumSet]));
-
-    let poolNums = [];
-    let poolLabel = '2곳 이상 공통';
-
-    if (poolMode === 'sum') {
-        poolNums = Array.from(sumSet);
-        poolLabel = '앞+뒤 합산 전체';
-    } else if (poolMode === '3way') {
-        poolNums = allUnionNums.filter(n => prevSet.has(n) && nextSet.has(n) && sumSet.has(n));
-        poolLabel = '3곳 전부 교집합';
+    let cycleScore = 0;
+    if (lastGap === 1) {
+      cycleScore = (n === latestBonus) ? 6 : -9;
+    } else if (lastGap >= 2 && lastGap <= 4) {
+      cycleScore = 16;
+    } else if (lastGap >= 5 && lastGap <= 9) {
+      cycleScore = 16;
     } else {
-        // 기본값: 앞·뒤·합산 중 2곳 이상 출현한 번호 (당번 탈락 완화)
-        poolNums = allUnionNums.filter(n => {
-            const hitLists = (prevSet.has(n) ? 1 : 0) + (nextSet.has(n) ? 1 : 0) + (sumSet.has(n) ? 1 : 0);
-            return hitLists >= 2;
-        });
-        poolLabel = '2곳 이상 공통';
+      cycleScore = 10;
     }
 
-    poolNums.sort((a, b) => (sumCountMap.get(b) || 0) - (sumCountMap.get(a) || 0) || a - b);
+    const normFreq = (freq / history.length) * 45;
+    const overheatPenalty = recent5Hits >= 2.5 ? -8 : 0;
+    const momScore = bandMomentum[getBand(n)];
+    const coScore = Math.min(10, coPrev2);
 
-    return { rows, occurrences, prevList, nextList, sumList, poolNums, poolLabel, sumCountMap };
+    const rawScore = Math.max(5, normFreq + cycleScore + momScore + coScore + overheatPenalty);
+
+    stats.push({
+      num: n,
+      freq: Number(freq.toFixed(1)),
+      lastGap,
+      recent5Hits: Number(recent5Hits.toFixed(1)),
+      score: Number(rawScore.toFixed(1)),
+      isPrevMain: latestMain.has(n)
+    });
+  }
+
+  // 동점 시 6~9회 회귀 구간 우선 → 낮은 최근 출현 → 번호순
+  stats.sort((a, b) =>
+    (b.score - a.score) ||
+    (getReturnTiePriority(b) - getReturnTiePriority(a)) ||
+    (a.recent5Hits - b.recent5Hits) ||
+    (a.num - b.num)
+  );
+
+  const bandQuota = [0, 0, 0, 0, 0];
+  const compressed12 = [];
+  for (const item of stats) {
+    if (compressed12.length >= 12) break;
+    const b = getBand(item.num);
+    if (bandQuota[b] >= 4) continue;
+    bandQuota[b]++;
+    compressed12.push(item);
+  }
+
+  for (const item of stats) {
+    if (compressed12.length >= 12) break;
+    if (!compressed12.some(x => x.num === item.num)) {
+      compressed12.push(item);
+    }
+  }
+
+  return {
+    historyCount: history.length,
+    latestRound: latestRow[0],
+    stats,
+    compressed12
+  };
 }
 
-// ===== 🎯 선택된 풀 번호들만으로 무조건 10조합 생성 =====
-function buildPool10Combos(poolNums, sumCountMap, seed) {
-    if (!Array.isArray(poolNums) || poolNums.length === 0) return [];
+// ===== 🎯 압축 12수 전용 10조합 생성기 (12수 × 5회 = 60슬롯 균등 배분 기반) =====
+function generateTenCombosFrom12(compressed12, method) {
+  const pool = compressed12.slice(0, 12);
+  if (pool.length < 6) return [];
 
-    const ordered = shuffleWithSeed(poolNums, seed);
-    const usage = {};
-    for (const n of poolNums) usage[n] = 0;
+  const usage = {};
+  const pairCount = {};
+  pool.forEach(x => { usage[x.num] = 0; });
 
-    const combos = [];
-    for (let c = 0; c < 10; c++) {
-        const sortedPool = poolNums.slice().sort((a, b) => {
-            const uDiff = usage[a] - usage[b];
-            if (uDiff !== 0) return uDiff;
-            const sDiff = (sumCountMap.get(b) || 0) - (sumCountMap.get(a) || 0);
-            if (sDiff !== 0) return sDiff;
-            const rA = (ordered.indexOf(a) + c * 5) % poolNums.length;
-            const rB = (ordered.indexOf(b) + c * 5) % poolNums.length;
-            return rA - rB || a - b;
-        });
+  const combos = [];
+  const totalCombos = 10;
+  const maxUsagePerNum = 5;
 
-        const picked = [];
-        for (const n of sortedPool) {
-            if (picked.length >= 6) break;
-            if (!picked.includes(n)) {
-                picked.push(n);
-                usage[n]++;
-            }
-        }
-        while (picked.length < 6 && poolNums.length > 0) {
-            const fallback = poolNums[picked.length % poolNums.length];
-            if (!picked.includes(fallback)) picked.push(fallback);
-            else break;
-        }
-        picked.sort((a, b) => a - b);
-        combos.push(picked);
-    }
-    return combos;
-}
-
-// ===== 1~45번 '다음 회차(r+1) 잘 나온 번호' 전수 분석 =====
-function buildNextAfterTable(maxAllowedNextRound) {
-    const byRound = new Map();
-    for (const row of DATA) {
-        if (row[0] < maxAllowedNextRound) {
-            byRound.set(row[0], row.slice(1, 8));
-        }
-    }
-
-    const table = {};
-    for (let n = 1; n <= 45; n++) {
-        table[n] = { sourceCount: 0, nextCounts: {}, topNext: [] };
-    }
-
-    for (const [r, cur7] of byRound.entries()) {
-        const nextR = r + 1;
-        if (nextR >= maxAllowedNextRound) continue;
-        const next7 = byRound.get(nextR);
-        if (!next7) continue;
-
-        const curUnique = new Set(cur7);
-        const nextUnique = new Set(next7);
-        for (const srcNum of curUnique) {
-            if (!table[srcNum]) continue;
-            table[srcNum].sourceCount++;
-            for (const nxtNum of nextUnique) {
-                table[srcNum].nextCounts[nxtNum] = (table[srcNum].nextCounts[nxtNum] || 0) + 1;
-            }
-        }
-    }
-
-    for (let n = 1; n <= 45; n++) {
-        const entries = Object.entries(table[n].nextCounts)
-            .map(([num, cnt]) => ({ num: parseInt(num, 10), count: cnt }))
-            .sort((a, b) => b.count - a.count || a.num - b.num);
-        table[n].topNext = entries;
-    }
-
-    return table;
-}
-
-function calcTransitionAffinity(refNums, candidateResidual, nextAfterTable) {
-    if (!Array.isArray(refNums) || !Array.isArray(candidateResidual) || candidateResidual.length === 0) return 0;
-    const scoreByNextNum = {};
-    for (const srcNum of refNums) {
-        const info = nextAfterTable[srcNum];
-        if (!info || info.sourceCount === 0) continue;
-        for (const { num, count } of info.topNext) {
-            scoreByNextNum[num] = (scoreByNextNum[num] || 0) + (count / (info.sourceCount + 2));
-        }
-    }
-    let sumScore = 0;
-    for (const resNum of candidateResidual) {
-        sumScore += (scoreByNextNum[resNum] || 0);
-    }
-    return Math.min(1, sumScore / Math.max(candidateResidual.length, 1));
-}
-
-function buildClearCompressed10(baseRound, combinedSorted, nextAfterTable) {
-    const prevWin = getWinning(baseRound - 1);
-    const prev7 = prevWin ? [...prevWin.main, prevWin.bonus] : [];
-
-    const prevNextCount = {};
-    for (const srcNum of prev7) {
-        const info = nextAfterTable[srcNum];
-        if (!info) continue;
-        for (const { num, count } of info.topNext) {
-            prevNextCount[num] = (prevNextCount[num] || 0) + count;
-        }
-    }
-
+  for (let c = 0; c < totalCombos; c++) {
     const picked = [];
-    const pickedSet = new Set();
+    const bandUsed = [0, 0, 0, 0, 0];
 
-    for (const item of combinedSorted) {
-        if (picked.length >= 6) break;
-        if (!pickedSet.has(item.num)) {
-            picked.push({ num: item.num, src: '유사', label: `신호 ${item.count}` });
-            pickedSet.add(item.num);
+    while (picked.length < 6) {
+      let candidates = pool.filter(item => !picked.includes(item.num) && usage[item.num] < maxUsagePerNum);
+      if (candidates.length === 0) {
+        candidates = pool.filter(item => !picked.includes(item.num));
+      }
+
+      let best = null;
+      let bestVal = -Infinity;
+
+      for (let i = 0; i < candidates.length; i++) {
+        const item = candidates[i];
+        const rankIdx = pool.findIndex(p => p.num === item.num);
+        const remQuota = maxUsagePerNum - usage[item.num];
+
+        let pairDup = 0;
+        let adjCnt = 0;
+        for (const p of picked) {
+          const a = Math.min(p, item.num);
+          const b = Math.max(p, item.num);
+          pairDup += (pairCount[`${a}-${b}`] || 0);
+          if (Math.abs(p - item.num) === 1) adjCnt++;
         }
+
+        const b = getBand(item.num);
+        const tieBreaker = ((c * 7 + rankIdx * 3) % 12) * 0.25;
+
+        let val = remQuota * 30 - pairDup * 18 - bandUsed[b] * 10 + tieBreaker;
+
+        if (method === 'core') {
+          val += (rankIdx < 6 ? 14 : 0) - pairDup * 10;
+        } else if (method === 'spread') {
+          val -= pairDup * 28 + adjCnt * 8 + bandUsed[b] * 8;
+        } else if (method === 'cycle') {
+          const inCycle = (item.lastGap >= 2 && item.lastGap <= 9) ? 16 : 0;
+          val += inCycle;
+        } else {
+          val += item.score * 0.35 - adjCnt * 3;
+        }
+
+        if (val > bestVal) {
+          bestVal = val;
+          best = item;
+        }
+      }
+
+      if (!best) break;
+      picked.push(best.num);
+      usage[best.num]++;
+      bandUsed[getBand(best.num)]++;
     }
 
-    const transCandidates = Object.entries(prevNextCount)
-        .map(([num, cnt]) => ({ num: parseInt(num, 10), cnt }))
-        .sort((a, b) => b.cnt - a.cnt || a.num - b.num);
+    picked.sort((a, b) => a - b);
 
-    for (const cand of transCandidates) {
-        if (picked.length >= 10) break;
-        if (!pickedSet.has(cand.num)) {
-            picked.push({ num: cand.num, src: '전이', label: `전이 ×${cand.cnt}` });
-            pickedSet.add(cand.num);
+    const sig = picked.join(',');
+    if (!combos.some(prev => prev.join(',') === sig)) {
+      combos.push(picked);
+      for (let i = 0; i < picked.length; i++) {
+        for (let j = i + 1; j < picked.length; j++) {
+          const key = `${picked[i]}-${picked[j]}`;
+          pairCount[key] = (pairCount[key] || 0) + 1;
         }
+      }
+    } else {
+      const alt = pool
+        .slice()
+        .sort((a, b) => usage[a.num] - usage[b.num] || a.num - b.num)
+        .slice(0, 6)
+        .map(x => x.num)
+        .sort((a, b) => a - b);
+      combos.push(alt);
     }
+  }
 
-    for (const item of combinedSorted) {
-        if (picked.length >= 10) break;
-        if (!pickedSet.has(item.num)) {
-            picked.push({ num: item.num, src: '유사', label: `신호 ${item.count}` });
-            pickedSet.add(item.num);
-        }
-    }
-
-    picked.sort((a, b) => a.num - b.num);
-    return picked.slice(0, 10);
+  return combos;
 }
 
-// ===== 🔎 번호 연관 분석 (앞회차 / 뒤회차 빈도 + 검증모드 당번 표시) =====
-function renderAssoc() {
-    const area = document.getElementById('assocArea');
-    const target = parseInt(document.getElementById('assocNum').value, 10);
-    const includeBonus = document.getElementById('assocBonus').checked;
-    const poolMode = getPoolMode();
+function ballHtml(num, winMain, winBonus) {
+  const isHit = Array.isArray(winMain) && winMain.includes(num);
+  const isBonus = winBonus !== null && winBonus !== undefined && num === winBonus;
+  let cls = 'ball';
+  if (isHit) cls += ' hit';
+  else if (isBonus) cls += ' bonus-hit';
+  return `<span class="${cls}">${String(num).padStart(2, '0')}</span>`;
+}
 
-    const base = parseInt(document.getElementById('baseRound').value, 10) || (getMaxDataRound() + 1);
-    const showWin = (_mode === 'verify');
-    const baseWin = showWin ? getWinning(base) : null;
-    const winMain = baseWin ? baseWin.main : null;
-    const winBonus = baseWin ? baseWin.bonus : null;
+function renderOutput() {
+  const out = document.getElementById('output');
+  const targetRound = parseInt(document.getElementById('targetRound').value, 10);
+  const windowSize = Math.max(5, Math.min(28, parseInt(document.getElementById('windowSize').value, 10) || 15));
 
-    if (!target || target < 1 || target > 45) {
-        area.innerHTML = `<div class="assoc-title">🔎 번호 연관 분석 (앞회차 / 뒤회차)</div><div style="color:#e74c3c;font-size:12px">1~45 사이 번호를 입력하세요</div>`;
-        return;
-    }
+  if (!_mode || !targetRound) return;
 
-    const { rows, occurrences, prevList, nextList, sumList, poolNums, poolLabel } = computeAssocLists(target, includeBonus, base, poolMode);
+  const analysis = analyzeRound(targetRound, windowSize);
+  if (!analysis) {
+    out.innerHTML = `<div class="empty">${targetRound}회 이전 분석 데이터가 부족합니다.</div>`;
+    return;
+  }
 
-    const chip = (x) => {
-        const isHit = winMain && winMain.includes(x.num);
-        const isBonusHit = winBonus !== null && x.num === winBonus;
-        const hitCls = isHit ? ' hit' : (isBonusHit ? ' bonus-hit' : '');
-        const badge = isHit
-            ? `<span class="assoc-badge">당</span>`
-            : (isBonusHit ? `<span class="assoc-badge bonus">보</span>` : '');
-        return `<span class="assoc-item${x.count >= 2 ? ' hot' : ''}${hitCls}">${badge}${String(x.num).padStart(2,'0')}<span class="c">×${x.count}</span></span>`;
-    };
-    const listHtml = (arr) => arr.length ? arr.map(chip).join('') : '<span style="color:#666;font-size:11px">없음</span>';
+  const actualRow = (_mode === 'verify') ? getRow(targetRound) : null;
+  const winMain = actualRow ? actualRow.slice(1, 7) : null;
+  const winBonus = actualRow ? actualRow[7] : null;
 
-    const formatOccNums = (nums) => {
-        if (!nums) return '-';
-        return nums.map(n => {
-            const pad = String(n).padStart(2, '0');
-            if (winMain && winMain.includes(n)) return `<span class="occ-num hit">${pad}</span>`;
-            if (winBonus !== null && n === winBonus) return `<span class="occ-num bonus-hit">${pad}</span>`;
-            return `<span class="occ-num">${pad}</span>`;
-        }).join('');
-    };
+  const top12 = analysis.compressed12;
+  const top12Set = new Set(top12.map(x => x.num));
+  const combos = generateTenCombosFrom12(top12, _method);
 
-    const countHitsInList = (arr) => {
-        if (!winMain) return '';
-        const mainCnt = arr.filter(x => winMain.includes(x.num)).length;
-        const bonusCnt = (winBonus !== null && arr.some(x => x.num === winBonus)) ? 1 : 0;
-        return ` <span style="color:#2ecc71;font-size:11px">[당${mainCnt}${bonusCnt ? '+보1' : ''}]</span>`;
-    };
+  const in12MainHits = winMain ? top12.filter(x => winMain.includes(x.num)).length : 0;
+  const in12BonusHit = winBonus !== null && top12.some(x => x.num === winBonus);
+  const in12Badge = (_mode === 'verify' && actualRow)
+    ? `<span style="color:#22c55e;font-weight:bold">[12수 내 ${in12MainHits}당${in12BonusHit ? '+1보' : ''}]</span>`
+    : '';
 
-    const winStatusBadge = winMain
-        ? `<span style="color:#2ecc71;font-size:12px">✅ ${base}회 당번표시: ${winMain.map(n => String(n).padStart(2,'0')).join('·')} <span style="color:#ff6b6b">+${String(winBonus).padStart(2,'0')}</span></span>`
-        : `<span style="color:#888;font-size:11px">${_mode === 'predict' ? '🔮 예측모드 (당번 숨김)' : '검증모드 실행 시 당번 표시'}</span>`;
+  const winSection = (_mode === 'verify')
+    ? (actualRow
+        ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 실제 당첨번호</span>${in12Badge}</div><div class="win-strip">${actualRow.slice(1, 7).map(n => `<span class="ball hit">${String(n).padStart(2,'0')}</span>`).join('')}<span style="color:#94a3b8;font-weight:bold">+</span><span class="ball bonus">${String(actualRow[7]).padStart(2,'0')}</span></div></div>`
+        : `<div class="panel"><div class="empty">${targetRound}회 당첨 데이터가 없습니다.</div></div>`)
+    : `<div class="panel"><div class="panel-title"><span>${targetRound}회 예측 모드 (직전 기준: ${analysis.latestRound}회 · 최근 ${analysis.historyCount}회 분석)</span></div><div style="font-size:12px;color:#94a3b8">6~9회 회귀 동점 우선 압축 12수 선발 후, 해당 12수에서만 10조합(${METHOD_LABELS[_method]}) 생성</div></div>`;
 
-    const occHtml = occurrences.length ? occurrences.map(o => `
-        <div class="combo-row">
-            <span class="crround">${o.round}</span>
-            <span class="crtag ${o.isMain ? 'main' : 'mid'}">${o.isMain ? '본번호' : '보너스'}</span>
-            <span style="color:#4da3ff;font-size:11px">앞 ${formatOccNums(o.prevNums)}</span>
-            <span style="color:#2ecc71;font-size:11px">뒤 ${formatOccNums(o.nextNums)}</span>
-        </div>`).join('') : '<div style="color:#666;font-size:11px;padding:4px 8px">해당 번호 출현 회차 없음</div>';
-
-    const poolPreview = poolNums.length
-        ? poolNums.map(n => String(n).padStart(2, '0')).join(' · ')
-        : '없음';
-
-    const poolHitText = winMain
-        ? ` [당${poolNums.filter(n => winMain.includes(n)).length}${winBonus !== null && poolNums.includes(winBonus) ? '+보1' : ''}]`
-        : '';
-
-    area.innerHTML = `
-        <div class="assoc-title">
-            <span>🔎 번호 연관 분석 — <span style="color:#fff">${target}</span> 이(가) 나온 회차의 앞·뒤 회차 빈도
-            (출현 <b style="color:#fff">${occurrences.length}</b>회 · &lt;${base}회 데이터 ${rows.length}회차${includeBonus ? ' · 보너스 포함' : ' · 본번호만'})</span>
-            ${winStatusBadge}
-        </div>
-        <div class="assoc-grid">
-            <div class="assoc-box prev"><h4>⬅️ 앞회차 번호 빈도${countHitsInList(prevList)}</h4><div class="assoc-list">${listHtml(prevList)}</div></div>
-            <div class="assoc-box next"><h4>➡️ 뒤회차 번호 빈도${countHitsInList(nextList)}</h4><div class="assoc-list">${listHtml(nextList)}</div></div>
-            <div class="assoc-box sum"><h4>🔢 앞+뒤 합산 (자주 나온 번호)${countHitsInList(sumList)}</h4><div class="assoc-list">${listHtml(sumList)}</div></div>
-        </div>
-        <div style="margin-top:8px;padding:6px 10px;background:#191507;border:1px dashed #ffd700;border-radius:8px;font-size:11px;color:#ffd700">
-            🧩 <b>선택 풀 (${poolLabel} · ${poolNums.length}수${poolHitText}):</b> <span style="color:#fff;font-family:'Consolas',monospace">${poolPreview}</span>
-        </div>
-        <div class="assoc-occ"><b style="color:#f39c12">출현 회차별 앞/뒤 내역</b>${occHtml}</div>
-        ${occurrences.length <= 2 ? `<div style="color:#e74c3c;font-size:11px;margin-top:8px">⚠️ 표본이 ${occurrences.length}회차뿐이라 통계적 신뢰도가 낮습니다. 더 많은 회차 데이터를 추가하세요.</div>` : ''}
+  const top12Html = top12.map((item, idx) => {
+    const isHit = winMain && winMain.includes(item.num);
+    const isBonus = winBonus !== null && item.num === winBonus;
+    const cardCls = isHit ? 'cand-card hit' : (isBonus ? 'cand-card bonus-hit' : 'cand-card');
+    return `
+      <div class="${cardCls}">
+        <span class="cand-rank">#${idx + 1}</span>
+        ${ballHtml(item.num, winMain, winBonus)}
+        <div class="cand-score">${item.score}점</div>
+        <div class="cand-meta">간격 ${item.lastGap}회 · 최근5회 ${item.recent5Hits}</div>
+      </div>
     `;
+  }).join('');
+
+  const combosHtml = combos.map((c, i) => {
+    const hits = winMain ? c.filter(n => winMain.includes(n)).length : 0;
+    const bHit = winBonus !== null && c.includes(winBonus);
+    let badgeText = '예측';
+    let badgeCls = 'badge';
+    if (_mode === 'verify' && actualRow) {
+      badgeText = `${hits}적중${bHit ? '+보' : ''}`;
+      if (hits >= 3) badgeCls = 'badge good';
+      else if (hits >= 1 || bHit) badgeCls = 'badge mid';
+    }
+    return `
+      <div class="combo-item">
+        <span style="font-family:'Consolas',monospace;color:#38bdf8;font-weight:bold">#${String(i + 1).padStart(2, '0')}</span>
+        <div class="combo-balls">${c.map(n => ballHtml(n, winMain, winBonus)).join('')}</div>
+        <span class="${badgeCls}">${badgeText}</span>
+      </div>
+    `;
+  }).join('');
+
+  const tableRows = analysis.stats.slice(0, 20).map((s, idx) => `
+    <tr>
+      <td>${idx + 1}</td>
+      <td>${ballHtml(s.num, winMain, winBonus)}</td>
+      <td>${top12Set.has(s.num) ? '<span class="tag-in12">압축12</span>' : '-'}</td>
+      <td>${s.score}</td>
+      <td>${s.freq}</td>
+      <td>${s.lastGap}회전</td>
+      <td>${s.recent5Hits}</td>
+    </tr>
+  `).join('');
+
+  out.innerHTML = `
+    ${winSection}
+    <div class="panel">
+      <div class="panel-title"><span>압축 12수 (전 구간 균형 · 회귀 동점 우선) ${in12Badge}</span><span style="font-size:12px;color:#94a3b8">10조합 모집단</span></div>
+      <div class="top12-grid">${top12Html}</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><span>압축 12수 기반 10조합</span><span style="font-size:12px;color:#f59e0b;font-weight:bold">${METHOD_LABELS[_method]}</span></div>
+      <div class="combo-list">${combosHtml}</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><span>전체 상위 20수 지표 (압축 12수 편입 여부)</span></div>
+      <table>
+        <thead><tr><th>순위</th><th>번호</th><th>선발</th><th>점수</th><th>출현</th><th>미출현간격</th><th>최근5회</th></tr></thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+    </div>
+  `;
 }
 
-function findTrueSimilar(baseRound, startRound, matchSet, topN, offset, nextAfterTable) {
-    const refRound = baseRound + offset;
-    const ref = getWinning(refRound);
-    if (!ref) return { similar: [], ref: null, refRound };
-    const matchSetObj = new Set(Array.isArray(matchSet) ? matchSet : [matchSet]);
-    if (matchSetObj.size === 0) return { similar: [], ref, refRound };
-
-    const getDecadeVec = (arr) => {
-        const v = [0, 0, 0, 0, 0];
-        for (const n of arr) {
-            if (n <= 10) v[0]++;
-            else if (n <= 20) v[1]++;
-            else if (n <= 30) v[2]++;
-            else if (n <= 40) v[3]++;
-            else v[4]++;
-        }
-        return v;
-    };
-    const getEndingsSet = (arr) => new Set(arr.map(n => n % 10));
-
-    const refDecade = getDecadeVec(ref.main);
-    const refEndings = getEndingsSet(ref.main);
-    const refOdd = ref.main.filter(n => n % 2 === 1).length;
-    const refHigh = ref.main.filter(n => n >= 23).length;
-    const refSum = ref.main.reduce((a, b) => a + b, 0);
-    const deletedSet = new Set(ref.main);
-
-    const results = [];
-    for (const row of DATA) {
-        const r = row[0];
-        if (r >= baseRound || r < startRound) continue;
-        if (r === refRound) continue;
-
-        const nums = row.slice(1, 7);
-        const bonus = row[7];
-        const matchCount = nums.filter(n => deletedSet.has(n)).length;
-        if (!matchSetObj.has(matchCount)) continue;
-
-        const residual = nums.filter(n => !deletedSet.has(n));
-        const deleted = nums.filter(n => deletedSet.has(n));
-        const bonusOriginNums = new Set();
-        if (bonus != null) {
-            if (!residual.includes(bonus)) { residual.push(bonus); }
-            bonusOriginNums.add(bonus);
-        }
-        residual.sort((a, b) => a - b);
-
-        const unionSize = new Set([...nums, ...ref.main]).size;
-        const jaccard = unionSize > 0 ? matchCount / unionSize : 0;
-
-        const odd1 = nums.filter(n => n % 2 === 1).length;
-        const high1 = nums.filter(n => n >= 23).length;
-        const oddHighSim = 1 - (Math.abs(odd1 - refOdd) + Math.abs(high1 - refHigh)) / 12;
-
-        const curDecade = getDecadeVec(nums);
-        const decadeDiff = curDecade.reduce((acc, val, idx) => acc + Math.abs(val - refDecade[idx]), 0);
-        const decadeSim = 1 - Math.min(decadeDiff / 12, 1);
-
-        const curEndings = getEndingsSet(nums);
-        const endingOverlap = [...curEndings].filter(e => refEndings.has(e)).length;
-        const endingSim = endingOverlap / Math.max(curEndings.size, refEndings.size, 1);
-
-        const sum1 = nums.reduce((a, b) => a + b, 0);
-        const sumSim = 1 - Math.min(Math.abs(sum1 - refSum) / 120, 1);
-
-        const bonusMatch = (bonus != null && (deletedSet.has(bonus) || bonus === ref.bonus)) ? 1 : 0;
-
-        let posMatchCount = 0;
-        for (let i = 0; i < 6; i++) { if (nums[i] === ref.main[i]) posMatchCount++; }
-        const posSim = posMatchCount / 6;
-
-        const refCommon = ref.main.filter(n => nums.includes(n));
-        const candCommon = nums.filter(n => ref.main.includes(n));
-        let orderMatchCount = 0;
-        for (let i = 0; i < refCommon.length; i++) { if (refCommon[i] === candCommon[i]) orderMatchCount++; }
-        const orderSim = refCommon.length > 0 ? orderMatchCount / refCommon.length : 0;
-
-        const transitionAffinity = calcTransitionAffinity(ref.main, residual, nextAfterTable);
-
-        const totalSim =
-            (matchCount / 6) * 0.22 +
-            jaccard * 0.13 +
-            transitionAffinity * 0.15 +
-            decadeSim * 0.09 +
-            oddHighSim * 0.07 +
-            endingSim * 0.07 +
-            sumSim * 0.04 +
-            bonusMatch * 0.04 +
-            posSim * 0.13 +
-            orderSim * 0.06;
-
-        const isBaseNextRound = (r + 1 === baseRound);
-        const nextWin = isBaseNextRound ? null : getWinning(r + 1);
-        let nextResidual = null;
-        const nextBonusOrigin = new Set();
-        if (nextWin) {
-            nextResidual = nextWin.main.filter(n => !deletedSet.has(n));
-            if (nextWin.bonus != null) {
-                if (!nextResidual.includes(nextWin.bonus)) { nextResidual.push(nextWin.bonus); }
-                nextBonusOrigin.add(nextWin.bonus);
-            }
-            nextResidual.sort((a, b) => a - b);
-        }
-
-        const recruitScore = Math.round(totalSim * 1000) / 1000 + transitionAffinity * 0.05;
-
-        results.push({
-            round: r, nums, bonus, matchCount,
-            similarity: Math.round(totalSim * 1000) / 1000,
-            transitionAffinity: Math.round(transitionAffinity * 1000) / 1000,
-            recruitScore,
-            posMatchCount,
-            residual, deleted, bonusOriginNums,
-            nextWin, nextResidual, nextBonusOrigin,
-            isBaseNextRound
-        });
-    }
-
-    results.sort((a, b) => b.recruitScore - a.recruitScore || b.similarity - a.similarity || b.round - a.round);
-    return { similar: results.slice(0, topN), ref, refRound };
+function runAnalysis(mode) {
+  _mode = mode;
+  _method = document.getElementById('comboMethod').value;
+  renderOutput();
 }
 
-function render() {
-    const base = parseInt(document.getElementById('baseRound').value, 10) || (getMaxDataRound() + 1);
-    const start = parseInt(document.getElementById('startRound').value, 10) || getMinDataRound();
-    const matches = getCheckedMatches();
-    const topN = parseInt(document.getElementById('topCount').value, 10) || 20;
-    const offsets = getCheckedOffsets();
-    const rankOrder = getRankOrder();
-    const decayPenalty = getDecayPenalty();
-    const poolMode = getPoolMode();
-
-    const targetAssoc = parseInt(document.getElementById('assocNum').value, 10) || 3;
-    const includeBonusAssoc = document.getElementById('assocBonus').checked;
-    const assocInfo = computeAssocLists(targetAssoc, includeBonusAssoc, base, poolMode);
-
-    if (offsets.length === 0 || matches.length === 0) {
-        document.getElementById('resultArea').innerHTML = `<div class="loading" style="color:#f39c12">⚠️ 오프셋과 일치를 최소 1개 선택</div>`;
-        return;
-    }
-
-    const nextAfterTable = buildNextAfterTable(base);
-    const isPredict = _mode === 'predict';
-    const baseWin = getWinning(base);
-    const winMain = isPredict ? null : (baseWin ? baseWin.main : null);
-    const winBonus = isPredict ? null : (baseWin ? baseWin.bonus : null);
-    const matchLabel = matches.slice().sort((a,b)=>a-b).join(',');
-
-    const offsetResults = [];
-    const residualFreq = {}, nextFreq = {}, resBonusFreq = {}, nextBonusFreq = {};
-
-    for (const off of offsets) {
-        const result = findTrueSimilar(base, start, matches, topN, off, nextAfterTable);
-        offsetResults.push({ offset: off, ...result });
-        for (const s of result.similar) {
-            s.residual.forEach(n => {
-                residualFreq[n] = (residualFreq[n] || 0) + 1;
-                if (s.bonusOriginNums && s.bonusOriginNums.has(n)) {
-                    resBonusFreq[n] = (resBonusFreq[n] || 0) + 1;
-                }
-            });
-            if (s.nextResidual && s.nextResidual.length > 0) {
-                s.nextResidual.forEach(n => nextFreq[n] = (nextFreq[n] || 0) + 1);
-                if (s.nextWin && s.nextWin.bonus != null && s.nextResidual.includes(s.nextWin.bonus)) {
-                    nextBonusFreq[s.nextWin.bonus] = (nextBonusFreq[s.nextWin.bonus] || 0) + 1;
-                }
-            }
-        }
-    }
-
-    const combinedMap = {};
-    const bump = (n, key, c = 1) => {
-        const k = +n;
-        if (!combinedMap[k]) combinedMap[k] = { num: k, res: 0, next: 0, bonus: 0, resBonus: 0 };
-        combinedMap[k][key] += c;
-    };
-    for (const [n, c] of Object.entries(residualFreq)) bump(n, 'res', c);
-    for (const [n, c] of Object.entries(nextFreq)) bump(n, 'next', c);
-    for (const [n, c] of Object.entries(nextBonusFreq)) bump(n, 'bonus', c);
-    for (const [n, c] of Object.entries(resBonusFreq)) bump(n, 'resBonus', c);
-
-    const combinedSorted = Object.values(combinedMap)
-        .map(x => {
-            const totalBonusMark = x.bonus + x.resBonus;
-            return { ...x, totalBonusMark, count: x.res + x.next + x.bonus, weightedScore: x.res + x.next + (totalBonusMark * 0.75) };
-        })
-        .sort((a, b) => rankOrder === 'asc'
-            ? (a.weightedScore - b.weightedScore || a.count - b.count || a.num - b.num)
-            : (b.weightedScore - a.weightedScore || b.count - a.count || a.num - b.num));
-
-    const compressed10 = buildClearCompressed10(base, combinedSorted, nextAfterTable);
-    const compressed10Set = new Set(compressed10.map(x => x.num));
-
-    const rankMap = {};
-    combinedSorted.forEach((x, i) => { rankMap[x.num] = i; });
-
-    const usageCount = {};
-    const totalCandidates = offsetResults.reduce((acc, cur) => acc + cur.similar.length, 0);
-    const mainQuota = Math.max(1, Math.ceil(totalCandidates * 0.6));
-
-    function buildCombo(residual, nextResidual, comboIdx) {
-        const resList = Array.isArray(residual) ? residual.slice() : [];
-        const nextList = Array.isArray(nextResidual) ? nextResidual.slice() : [];
-        const nextSet = new Set(nextList);
-        const isMidTier = comboIdx >= mainQuota;
-
-        const effectiveRank = (n) => {
-            const baseR = rankMap[n] ?? 9999;
-            const used = usageCount[n] || 0;
-            const tierAdj = isMidTier ? Math.abs(baseR - 10) * 0.7 : baseR;
-            const compressBonus = compressed10Set.has(n) ? -6 : 0;
-            return tierAdj + (used * decayPenalty) + compressBonus;
-        };
-        const sortByEffective = (arr) => arr.slice().sort((a, b) => effectiveRank(a) - effectiveRank(b) || a - b);
-
-        const overlap = sortByEffective(resList.filter(n => nextSet.has(n)));
-        const picked = [];
-        const pickedSet = new Set();
-        const addNum = (n) => { if (picked.length < 6 && !pickedSet.has(n)) { picked.push(n); pickedSet.add(n); } };
-
-        for (const n of overlap.slice(0, 3)) addNum(n);
-
-        const resOnly = sortByEffective(resList.filter(n => !pickedSet.has(n)));
-        const nextOnly = sortByEffective(nextList.filter(n => !pickedSet.has(n)));
-        const targetRes = Math.min(3, resOnly.length);
-        const targetNext = Math.min(3, nextOnly.length);
-        for (let i = 0; i < targetRes && picked.length < 6; i++) addNum(resOnly[i]);
-        for (let i = 0; i < targetNext && picked.length < 6; i++) addNum(nextOnly[i]);
-
-        const rest = sortByEffective([...resOnly, ...nextOnly].filter(n => !pickedSet.has(n)));
-        for (const n of rest) { if (picked.length >= 6) break; addNum(n); }
-
-        for (const n of picked) { usageCount[n] = (usageCount[n] || 0) + 1; }
-        picked.sort((a, b) => a - b);
-        return { combo: picked, tier: isMidTier ? 'mid' : 'main' };
-    }
-
-    let html = '';
-    const orderLabel = rankOrder === 'asc' ? '낮은순' : '높은순';
-    if (isPredict) {
-        html += `<div class="banner-predict">🔮 예측 — base=<b>${base}</b> | 풀=<b>${assocInfo.poolLabel}</b> | 오프셋=<b>${offsets.join(',')}</b> | 일치=<b>${matchLabel}</b> | 순위=<b>${orderLabel}</b> | 감점=<b>${decayPenalty}</b> | 개수=<b>${topN}</b> | 10조합+1~45전이 ✓</div>`;
-    } else {
-        html += `<div class="banner-verify">✅ 검증 — base=<b>${base}</b> | 풀=<b>${assocInfo.poolLabel}</b> | 오프셋=<b>${offsets.join(',')}</b> | 일치=<b>${matchLabel}</b> | 순위=<b>${orderLabel}</b> | 감점=<b>${decayPenalty}</b> | 개수=<b>${topN}</b> | 10조합+1~45전이 ✓</div>`;
-    }
-
-    if (isPredict) {
-        html += `<div class="predict"><div class="ptitle">🔮 ${base}회 예측</div><div class="pnums">?? · ?? · ?? · ?? · ?? · ?? + ??</div></div>`;
-    } else if (winMain) {
-        html += `<div class="winning"><div class="wtitle">✅ ${base}회 당첨 (공나온순서)</div><div class="wnums">${winMain.map(n=>String(n).padStart(2,'0')).join(' · ')}<span class="wbonus">+ ${String(winBonus).padStart(2,'0')}</span></div></div>`;
-    } else {
-        html += `<div class="winning" style="border-color:#e74c3c"><div class="wtitle" style="color:#e74c3c">⚠️ ${base}회 당첨 데이터 없음</div></div>`;
-    }
-
-    // 선택된 풀(2곳이상공통 / 앞+뒤합산 / 3곳교집합) 전용 10조합 박스
-    const poolNums = assocInfo.poolNums;
-    const interCombos = buildPool10Combos(poolNums, assocInfo.sumCountMap, _shuffleSeed);
-    const poolChipsHtml = poolNums.length
-        ? poolNums.map(n => {
-            const pad = String(n).padStart(2, '0');
-            const isHit = !isPredict && winMain && winMain.includes(n);
-            const isBonusHit = !isPredict && winBonus !== null && winBonus === n;
-            const cls = isHit ? ' win-hit' : (isBonusHit ? ' win-bonus' : '');
-            return `<span class="inter-pool-chip${cls}">${pad}</span>`;
-        }).join('')
-        : '<span style="color:#888">선택 풀 번호 없음</span>';
-
-    let interSumHit = 0, interBonusCnt = 0;
-    const interRowsHtml = interCombos.length
-        ? interCombos.map((combo, idx) => {
-            const hits = (!isPredict && winMain) ? combo.filter(n => winMain.includes(n)).length : null;
-            const bonusHit = !isPredict && winBonus !== null && combo.includes(winBonus);
-            if (hits !== null) interSumHit += hits;
-            if (bonusHit) interBonusCnt++;
-
-            const hitCls = hits === null ? '' : (hits >= 3 ? 'good' : (hits >= 1 ? 'meh' : 'bad'));
-            const hitText = hits === null ? '' : `당첨 ${hits}개${bonusHit ? ' +B' : ''}`;
-
-            const chips = combo.map(n => {
-                const pad = String(n).padStart(2, '0');
-                const isHit = !isPredict && winMain && winMain.includes(n);
-                const isBonusHit = !isPredict && winBonus !== null && n === winBonus;
-                if (isHit) return `<span class="num-chip combo-hit">${pad}</span>`;
-                if (isBonusHit) return `<span class="num-chip combo-bonus">${pad}</span>`;
-                return `<span class="num-chip combo">${pad}</span>`;
-            }).join('');
-
-            return `<div class="inter-combo-row">
-                <span class="inter-idx">#${String(idx + 1).padStart(2, '0')}</span>
-                <span class="inter-nums">${chips}</span>
-                ${hitText ? `<span class="inter-hit ${hitCls}">${hitText}</span>` : ''}
-            </div>`;
-        }).join('')
-        : '<div style="color:#888;font-size:12px;padding:8px">선택 풀에 번호가 없어 조합을 생성할 수 없습니다.</div>';
-
-    const interSummaryText = (!isPredict && winMain && interCombos.length > 0)
-        ? ` · 평균 ${(interSumHit / interCombos.length).toFixed(2)}개 · 보너스 포함 ${interBonusCnt}조합`
-        : '';
-
-    html += `<div class="inter-box">
-        <div class="inter-header">
-            <span class="inter-title">🧩 [연관 ${targetAssoc}번 · &lt;${base}회] ${assocInfo.poolLabel}(${poolNums.length}수) 10조합${interSummaryText}</span>
-            <span style="font-size:11px;color:#aaa">🔄 번호 섞기 클릭 시 풀 내 재배치</span>
-        </div>
-        <div class="inter-pool"><b style="color:#f39c12">${assocInfo.poolLabel} 풀(${poolNums.length}수):</b> ${poolChipsHtml}</div>
-        <div class="inter-grid">${interRowsHtml}</div>
-    </div>`;
-
-    const compMainHits = (!isPredict && winMain) ? compressed10.filter(x => winMain.includes(x.num)).length : 0;
-    const compBonusHit = (!isPredict && winBonus !== null && compressed10.some(x => x.num === winBonus)) ? 1 : 0;
-    const compHitBadge = (!isPredict && winMain)
-        ? ` <span style="color:#2ecc71;font-weight:900">[적중 당${compMainHits}${compBonusHit ? '+보1' : ''}]</span>`
-        : '';
-
-    const compressChipsHtml = compressed10.map(item => {
-        const pad = String(item.num).padStart(2, '0');
-        const isHit = !isPredict && winMain && winMain.includes(item.num);
-        const isBonusHit = !isPredict && winBonus !== null && winBonus === item.num;
-        const hitCls = isHit ? ' hit' : (isBonusHit ? ' bonus-hit' : '');
-        const srcCls = item.src === '전이' ? ' trans-pick' : '';
-        return `<span class="compress-chip${srcCls}${hitCls}">${pad}<span class="sc">${item.label}</span></span>`;
-    }).join('');
-
-    html += `<div class="compress-box">
-        <div>
-            <span class="compress-title">🎯 10수 압축 풀 (유사회차 신호 6수 + ${base - 1}회 7수 다음회차 전이 4수)${compHitBadge}</span>
-            <span class="compress-sub">금색 테두리/배경 = 유사회차 통합신호 상위 · 청록 = 직전회차(${base - 1}회) 다음회차 전이 보완</span>
-        </div>
-        <div class="compress-chips">${compressChipsHtml}</div>
-    </div>`;
-
-    const allCombos = [];
-    const comboByKey = {};
-    let comboSeq = 0;
-    for (const { offset, similar } of offsetResults) {
-        for (const s of similar) {
-            const { combo, tier } = buildCombo(s.residual, s.nextResidual, comboSeq++);
-            const hits = (!isPredict && winMain) ? combo.filter(n => winMain.includes(n)).length : null;
-            const bonusHit = !isPredict && winBonus !== null && combo.includes(winBonus);
-            const entry = { round: s.round, off: offset, combo, tier, hits, bonusHit };
-            allCombos.push(entry);
-            comboByKey[`${offset}_${s.round}`] = entry;
-        }
-    }
-
-    if (allCombos.length > 0) {
-        const total = allCombos.length;
-        const uniqueCovered = new Set(allCombos.flatMap(x => x.combo)).size;
-        let sumHit = 0, bonusCnt = 0, ranked = [];
-        if (!isPredict && winMain) {
-            ranked = allCombos.slice().sort((a, b) => (b.hits + (b.bonusHit ? 1 : 0)) - (a.hits + (a.bonusHit ? 1 : 0)));
-            for (const c of allCombos) { if (c.hits != null) sumHit += c.hits; if (c.bonusHit) bonusCnt++; }
-        }
-        const display = (!isPredict && winMain) ? ranked : allCombos;
-        html += `<div class="combo-summary">
-            <h3>🎲 회차별 분산 조합 (10수 압축 우선 · 1~45 다음회차 전이 모집 · 보너스☆ 가중 + 중복감점 · 커버 번호 ${uniqueCovered}개) · 총 ${total}조합${(!isPredict && winMain) ? ` · 평균 당첨 ${(sumHit/total).toFixed(2)}개 · 보너스 포함 ${bonusCnt}조합` : ''}</h3>
-            ${display.map(x => {
-                const cls = x.hits == null ? '' : (x.hits >= 4 ? 'good' : (x.hits >= 2 ? 'meh' : 'bad'));
-                const hitLabel = x.hits == null ? '' : `당첨 ${x.hits}개${x.bonusHit ? ' +B' : ''}`;
-                const tagHtml = x.tier === 'mid' ? `<span class="crtag mid">중간권</span>` : `<span class="crtag main">주력</span>`;
-                return `<div class="combo-row">
-                    <span class="crround">${x.round}</span>
-                    <span class="croff">off ${x.off>0?'+':''}${x.off}</span>
-                    ${tagHtml}
-                    <span class="crnums">${x.combo.map(n => {
-                        const isHit = !isPredict && winMain && winMain.includes(n);
-                        const isBonusHit = !isPredict && winBonus !== null && n === winBonus;
-                        const pad = String(n).padStart(2,'0');
-                        if (isHit) return `<span class="num-chip combo-hit">${pad}</span>`;
-                        if (isBonusHit) return `<span class="num-chip combo-bonus">${pad}</span>`;
-                        return `<span class="num-chip combo">${pad}</span>`;
-                    }).join('')}</span>
-                    ${hitLabel ? `<span class="crhit ${cls}">${hitLabel}</span>` : ''}
-                </div>`;
-            }).join('')}
-        </div>`;
-    }
-
-    const residualSorted = Object.entries(residualFreq).map(([n, c]) => ({ num: +n, count: c, bonusCount: resBonusFreq[n] || 0 })).sort((a, b) => rankOrder === 'asc' ? (a.count - b.count || a.num - b.num) : (b.count - a.count || a.num - b.num));
-    const nextSorted = Object.entries(nextFreq).map(([n, c]) => ({ num: +n, count: c, bonusCount: nextBonusFreq[n] || 0 })).sort((a, b) => rankOrder === 'asc' ? (a.count - b.count || a.num - b.num) : (b.count - a.count || a.num - b.num));
-
-    const residualDisplay = shuffleWithSeed(residualSorted, _shuffleSeed ^ 0x1111);
-    const nextDisplay = shuffleWithSeed(nextSorted, _shuffleSeed ^ 0x2222);
-
-    const makeChip = (item, type) => {
-        const pad = String(item.num).padStart(2,'0');
-        const isHit = !isPredict && winMain && winMain.includes(item.num);
-        const isBonus = !isPredict && winBonus !== null && winBonus === item.num;
-        const bonusMark = item.bonusCount > 0 ? `<span style="color:#ff6b6b;font-size:9px;margin-left:1px">☆${item.bonusCount}</span>` : '';
-        const cntLabel = `<span style="font-size:10px;opacity:.85">×${item.count}</span>`;
-        if (isHit) return `<span class="num-chip hit" style="font-size:11px">${pad}${bonusMark}${cntLabel}</span>`;
-        if (isBonus) return `<span class="num-chip bonus-hit" style="font-size:11px">${pad}${bonusMark}${cntLabel}</span>`;
-        return `<span class="num-chip ${type}" style="font-size:11px">${pad}${bonusMark}${cntLabel}</span>`;
-    };
-    const makeCombinedChip = (item) => {
-        const pad = String(item.num).padStart(2,'0');
-        const isHit = !isPredict && winMain && winMain.includes(item.num);
-        const isBonus = !isPredict && winBonus !== null && winBonus === item.num;
-        const bonusMark = item.totalBonusMark > 0 ? `<span style="color:#ff6b6b;font-size:9px;margin-left:1px">☆${item.totalBonusMark}</span>` : '';
-        const cntLabel = `<span style="font-size:10px;opacity:.85">×${item.count}</span>`;
-        const breakdown = `<span style="font-size:9px;opacity:.7;display:block">${item.res}+${item.next}</span>`;
-        if (isHit) return `<span class="num-chip combined-hit" style="font-size:11px">${pad}${bonusMark}${cntLabel}${breakdown}</span>`;
-        if (isBonus) return `<span class="num-chip bonus-hit" style="font-size:11px">${pad}${bonusMark}${cntLabel}${breakdown}</span>`;
-        return `<span class="num-chip combined" style="font-size:11px">${pad}${bonusMark}${cntLabel}${breakdown}</span>`;
-    };
-
-    const makeHorizontalGrid = (sorted, type) => {
-        if (sorted.length === 0) return '<span style="color:#666;font-size:11px">없음</span>';
-        return `<div class="freq-horizontal-grid">${sorted.map(x => `<div class="freq-cell">${makeChip(x, type)}</div>`).join('')}</div>`;
-    };
-    const makeCombinedGrid = (sorted) => {
-        if (sorted.length === 0) return '<span style="color:#666;font-size:11px">없음</span>';
-        return `<div class="freq-horizontal-grid">${sorted.map(x => `<div class="freq-cell">${makeCombinedChip(x)}</div>`).join('')}</div>`;
-    };
-
-    const transCardsHtml = Array.from({ length: 45 }, (_, idx) => {
-        const srcNum = idx + 1;
-        const info = nextAfterTable[srcNum];
-        const topStr = (info && info.topNext.length > 0)
-            ? info.topNext.slice(0, 4).map(t => `${String(t.num).padStart(2, '0')}(×${t.count})`).join(' ')
-            : '표본없음';
-        return `<div class="trans-card"><b>${String(srcNum).padStart(2, '0')}다음</b> <span style="color:#888">(${info ? info.sourceCount : 0}회)</span><br>${topStr}</div>`;
-    }).join('');
-
-    html += `<div class="shuffle-note">🔀 아래 잔여·다음회차 박스는 무작위 배치 · 🔄 번호 섞기 클릭 시 재배치</div>`;
-    html += `<div class="freq-container">
-        <div class="freq-box trans-box">
-            <div class="freq-box-title">🔁 1~45번 '다음 회차(r+1)' 잘 나온 번호 전수 집계 (&lt; ${base}회 기준 · 유사회차 모집 반영)</div>
-            <div class="trans-grid">${transCardsHtml}</div>
-        </div>
-        <div class="freq-box residual">
-            <div class="freq-box-title">🎯 잔여번호 (총 ${residualSorted.length}개 · ☆N = 보너스 유래)</div>
-            <div>${makeHorizontalGrid(residualDisplay, 'residual')}</div>
-        </div>
-        <div class="freq-box next">
-            <div class="freq-box-title">📅 다음회차 잔여번호 (총 ${nextSorted.length}개 · ☆N = 보너스 유래)</div>
-            <div>${makeHorizontalGrid(nextDisplay, 'next-residual')}</div>
-        </div>
-        <div class="freq-box combined">
-            <div class="freq-box-title">🔢 통합 신호 순위 — 잔여 + 다음잔여 + 보너스☆ 합산 (${orderLabel} · 가로 6개/줄)</div>
-            <div>${makeCombinedGrid(combinedSorted)}</div>
-        </div>
-    </div>`;
-
-    for (const { offset, similar, ref, refRound } of offsetResults) {
-        html += `<div class="section">
-            <div class="section-header">
-                <div class="section-title">📌 오프셋 ${offset>0?'+':''}${offset} → 기준 ${refRound}회 (공나온순서)</div>
-                <div class="section-count">유사 ${similar.length}개</div>
-            </div>`;
-        if (!ref) { html += `<div style="text-align:center;padding:12px;color:#e74c3c">⚠️ 데이터 없음</div></div>`; continue; }
-        html += `<div class="base-nums"><span style="color:#ffd700;font-weight:bold">기준번호:</span> ${ref.main.map((n,i)=>`<span class="num-chip" style="background:#3a0a0a;color:#ff6b6b;border:1px solid #ff6b6b">${String(n).padStart(2,'0')}<sup style="font-size:8px;opacity:.7">${i+1}</sup></span>`).join('')} <span class="num-chip" style="background:#0a0a0a;color:#888;border:1px dashed #555;margin-left:8px">${String(winBonus !== null && refRound === base ? winBonus : ref.bonus).padStart(2,'0')}<sup>보너스</sup></span></div>`;
-
-        if (similar.length === 0) { html += `<div style="text-align:center;padding:8px;color:#888">유사차 없음</div></div>`; continue; }
-
-        html += `<table class="sim-table"><thead><tr>
-            <th style="width:50px">회차</th>
-            <th style="width:200px">유사회차 (공나온순서)</th>
-            <th style="width:190px">잔여번호</th>
-            <th style="width:180px">다음회차(잔여)</th>
-            <th style="width:165px">분산조합</th>
-            <th style="width:50px">일치</th>
-            <th style="width:50px">유사</th>
-        </tr></thead><tbody>`;
-
-        for (const s of similar) {
-            const hitNums = (!isPredict && winMain) ? s.residual.filter(n => winMain.includes(n)) : [];
-            const bonusHitActual = (!isPredict && winBonus !== null && s.residual.includes(winBonus)) ? winBonus : null;
-
-            const residualHtml = s.residual.map(n => {
-                const isHit = hitNums.includes(n);
-                const isBonusOrigin = s.bonusOriginNums.has(n);
-                const isBonusHit = bonusHitActual === n;
-                const pad = String(n).padStart(2,'0');
-                const originMark = isBonusOrigin ? '<span class="origin-bonus">☆</span>' : '';
-                if (isHit) return `<span class="num-chip hit">${pad}${originMark}</span>`;
-                if (isBonusHit) return `<span class="num-chip bonus-hit">${pad}${originMark}</span>`;
-                return `<span class="num-chip residual">${pad}${originMark}</span>`;
-            }).join('');
-
-            let nextHtml;
-            if (s.isBaseNextRound) {
-                nextHtml = `<span style="color:#3498db;font-size:11px;font-weight:bold">🔮 대상회차 (숨김)</span>`;
-            } else if (s.nextResidual && s.nextResidual.length > 0) {
-                nextHtml = s.nextResidual.map(n => {
-                    const pad = String(n).padStart(2,'0');
-                    const inResidual = s.residual.includes(n);
-                    const isBonusOrigin = s.nextBonusOrigin.has(n);
-                    const originMark = isBonusOrigin ? '<span class="origin-bonus">☆</span>' : '';
-                    if (inResidual) return `<span class="num-chip next-residual">${pad}${originMark}</span>`;
-                    return `<span class="num-chip next-plain">${pad}${originMark}</span>`;
-                }).join('');
-            } else {
-                nextHtml = `<span style="color:#666;font-size:11px">-</span>`;
-            }
-
-            const entry = comboByKey[`${offset}_${s.round}`];
-            const comboHtml = entry ? entry.combo.map(n => {
-                const isHit = !isPredict && winMain && winMain.includes(n);
-                const isBonusHit = !isPredict && winBonus !== null && n === winBonus;
-                const pad = String(n).padStart(2,'0');
-                if (isHit) return `<span class="num-chip combo-hit">${pad}</span>`;
-                if (isBonusHit) return `<span class="num-chip combo-bonus">${pad}</span>`;
-                return `<span class="num-chip combo">${pad}</span>`;
-            }).join('') : '-';
-
-            html += `<tr>
-                <td class="rround">${s.round}</td>
-                <td>${s.nums.map((n,i)=>{
-                    const isDeleted = s.deleted.includes(n);
-                    const isPosMatch = n === ref.main[i];
-                    const pad = String(n).padStart(2,'0');
-                    const posMark = isPosMatch ? ' pos' : '';
-                    if (isDeleted) return `<span class="num-chip deleted${posMark}">${pad}</span>`;
-                    return `<span class="num-chip${posMark}">${pad}</span>`;
-                }).join('')} <span style="color:#ff6b6b;font-size:10px">+${s.bonus}</span></td>
-                <td>${residualHtml}</td>
-                <td>${nextHtml}</td>
-                <td>${comboHtml}</td>
-                <td style="color:#f39c12;font-weight:bold">${s.matchCount}개</td>
-                <td style="color:#9b59b6;font-size:11px">${s.similarity.toFixed(2)}</td>
-            </tr>`;
-        }
-        html += `</tbody></table></div>`;
-    }
-
-    html += `<div class="legend">
-        <b style="color:#ffd700">10조합 풀</b> = 선택된 풀(2곳 이상 공통 / 앞+뒤 합산 전체 / 3곳 전부 교집합) 번호들만으로 생성한 10조합<br>
-        <b style="color:#2ecc71">당</b> / <b style="color:#ff6b6b">보</b> = 검증모드 시 번호 연관 분석 및 전체 영역에 기준회차 당번 강조 표시
-    </div>`;
-
-    document.getElementById('resultArea').innerHTML = html;
+function applyComboMethod() {
+  _method = document.getElementById('comboMethod').value;
+  if (!_mode) _mode = 'predict';
+  renderOutput();
 }
 
-function runPredictionMode() {
-    _mode = 'predict';
-    const maxR = getMaxDataRound();
-    if (_executedBase === null) {
-        _executedBase = maxR + 1;
-        document.getElementById('baseRound').value = _executedBase;
-        document.getElementById('startRound').value = getMinDataRound();
-    }
-    renderAssoc();
-    render();
+function onComboMethodChange() {
+  _method = document.getElementById('comboMethod').value;
+  if (_mode) renderOutput();
 }
 
-function runVerifyMode() {
-    _mode = 'verify';
-    const maxR = getMaxDataRound();
-    if (_executedBase === null) {
-        _executedBase = maxR;
-        document.getElementById('baseRound').value = _executedBase;
-        document.getElementById('startRound').value = getMinDataRound();
-    }
-    renderAssoc();
-    render();
-}
-
-function reshuffle() {
-    _shuffleSeed = (Math.random() * 1e9) | 0;
-    renderAssoc();
-    if (_mode) render();
-    else runPredictionMode();
-}
-
-(function init() {
-    const maxR = getMaxDataRound();
-    const minR = getMinDataRound();
-    document.getElementById('baseRound').value = maxR;
-    document.getElementById('startRound').value = minR;
-
-    const slider = document.getElementById('topCount');
-    const display = document.getElementById('topCountDisplay');
-    slider.addEventListener('input', () => {
-        display.textContent = slider.value;
-        if (_mode) render();
-    });
-
-    document.getElementById('baseRound').addEventListener('input', () => {
-        renderAssoc();
-        if (_mode) render();
-    });
-    document.getElementById('assocNum').addEventListener('input', () => {
-        renderAssoc();
-        if (_mode) render();
-    });
-    document.getElementById('assocBonus').addEventListener('change', () => {
-        renderAssoc();
-        if (_mode) render();
-    });
-    document.getElementById('poolMode').addEventListener('change', () => {
-        renderAssoc();
-        if (_mode) render();
-    });
-
-    for (const id of ['rankOrder', 'decayMode']) {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('change', () => { if (_mode) render(); });
-    }
-
-    renderAssoc();
-})();
+document.addEventListener('DOMContentLoaded', () => {
+  const maxR = DATA.reduce((m, r) => Math.max(m, r[0]), 0);
+  document.getElementById('targetRound').value = maxR;
+});
 </script>
 </body>
 </html>
