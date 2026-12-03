@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>🎯 개선된 압축 12수 &amp; 12수 기반 10조합 분석기 (회귀 동점 우선)</title>
+<title>🎯 개선된 압축 12수 &amp; 12수 기반 10조합 분석기 (분석범위 2~10회)</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0b0d12;color:#f1f5f9;font-family:'Segoe UI',sans-serif;padding:24px;max-width:1100px;margin:0 auto}
@@ -12,7 +12,7 @@ h1{color:#38bdf8;font-size:22px;margin-bottom:16px;padding-bottom:10px;border-bo
 .field label{font-size:11px;color:#94a3b8;font-weight:bold}
 .field input,.field select{background:#0b0f17;border:1px solid #334155;color:#fff;padding:6px 10px;border-radius:8px;font-size:13px}
 .field input{width:95px}
-.field select{min-width:175px}
+.field select{min-width:195px}
 .btn{border:none;border-radius:10px;padding:8px 16px;font-weight:bold;font-size:13px;cursor:pointer;transition:.15s}
 .btn-primary{background:#38bdf8;color:#061018}
 .btn-primary:hover{background:#7dd3fc}
@@ -57,19 +57,20 @@ th{color:#94a3b8;font-size:11px}
 <div class="bar">
   <div class="field">
     <label>기준 회차</label>
-    <input type="number" id="targetRound" min="1225" max="9999">
+    <input type="number" id="targetRound" min="1226" max="9999">
   </div>
   <div class="field">
-    <label>분석 범위 (최근 N회)</label>
-    <input type="number" id="windowSize" min="5" max="28" value="15">
+    <label>분석 범위 (2~10회)</label>
+    <input type="number" id="windowSize" min="2" max="10" value="6">
   </div>
   <div class="field">
     <label>압축 12수 → 10조합 방법</label>
     <select id="comboMethod" onchange="onComboMethodChange()">
-      <option value="balanced" selected>균형 분산형 (12수×5회 균등)</option>
+      <option value="hybrid" selected>하이브리드 밀집 (상위결집+분산)</option>
+      <option value="balanced">균형 분산형 (12수×5회 균등)</option>
       <option value="core">상위 코어형 (1~6위 중심 결합)</option>
       <option value="spread">완전 분산형 (쌍·구간 중복 최소)</option>
-      <option value="cycle">회귀 주기 우선형 (2~8회 간격)</option>
+      <option value="cycle">회귀 주기 우선형 (2~9회 간격)</option>
     </select>
   </div>
   <button class="btn btn-primary" onclick="runAnalysis('predict')">예측 분석</button>
@@ -78,7 +79,7 @@ th{color:#94a3b8;font-size:11px}
 </div>
 
 <div id="output" class="panel">
-  <div class="empty">기준 회차와 10조합 방법을 선택한 뒤 <b>예측 분석</b> 또는 <b>당번 검증</b>을 누르세요.</div>
+  <div class="empty">기준 회차와 분석 범위(2~10회), 10조합 방법을 선택한 뒤 <b>예측 분석</b> 또는 <b>당번 검증</b>을 누르세요.</div>
 </div>
 
 <script>
@@ -117,14 +118,15 @@ const DATA = [
 ];
 
 const METHOD_LABELS = {
+  hybrid: '하이브리드 밀집 (상위결집+분산)',
   balanced: '균형 분산형 (12수×5회 균등)',
   core: '상위 코어형 (1~6위 중심 결합)',
   spread: '완전 분산형 (쌍·구간 중복 최소)',
-  cycle: '회귀 주기 우선형 (2~8회 간격)'
+  cycle: '회귀 주기 우선형 (2~9회 간격)'
 };
 
 let _mode = null;
-let _method = 'balanced';
+let _method = 'hybrid';
 
 function getRow(round) {
   return DATA.find(r => r[0] === round) || null;
@@ -142,7 +144,6 @@ function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
 }
 
-// 6~9회 회귀 구간 동점 해소 우선도
 function getReturnTiePriority(item) {
   if (item.lastGap >= 6 && item.lastGap <= 9) return 3;
   if (item.lastGap >= 2 && item.lastGap <= 5) return 2;
@@ -150,20 +151,19 @@ function getReturnTiePriority(item) {
   return 0;
 }
 
-// ===== 🎯 개선된 압축 12수 산출 엔진 =====
 function analyzeRound(targetRound, windowSize) {
   const history = DATA
     .filter(r => r[0] < targetRound)
     .sort((a, b) => b[0] - a[0])
     .slice(0, windowSize);
 
-  if (history.length < 3) return null;
+  if (history.length < 2) return null;
 
   const latestRow = history[0];
   const latestMain = new Set(latestRow.slice(1, 7));
   const latestBonus = latestRow[7];
 
-  const splitIdx = Math.min(4, Math.max(2, Math.floor(history.length / 2)));
+  const splitIdx = Math.min(4, Math.max(1, Math.floor(history.length / 2)));
   const recentSlice = history.slice(0, splitIdx);
   const olderSlice = history.slice(splitIdx);
 
@@ -178,11 +178,12 @@ function analyzeRound(targetRound, windowSize) {
   const bandMomentum = [0, 1, 2, 3, 4].map(b => clamp((olderAvg[b] - recentAvg[b]) * 12, -8, 14));
 
   const prev2All = history[1] ? new Set(history[1].slice(1, 8)) : new Set();
+  const recentWindow = Math.min(5, history.length);
 
   const stats = [];
   for (let n = 1; n <= 45; n++) {
     let freq = 0;
-    let recent5Hits = 0;
+    let recentHits = 0;
     let lastGap = history.length + 1;
     let coPrev2 = 0;
 
@@ -192,7 +193,7 @@ function analyzeRound(targetRound, windowSize) {
       if (all7.includes(n)) {
         const w = main.includes(n) ? 1.0 : 0.6;
         freq += w;
-        if (idx < 5) recent5Hits += w;
+        if (idx < recentWindow) recentHits += w;
         if (lastGap === history.length + 1) lastGap = idx + 1;
       }
       if (all7.includes(n)) {
@@ -214,7 +215,7 @@ function analyzeRound(targetRound, windowSize) {
     }
 
     const normFreq = (freq / history.length) * 45;
-    const overheatPenalty = recent5Hits >= 2.5 ? -8 : 0;
+    const overheatPenalty = recentHits >= Math.min(2.5, recentWindow * 0.6) ? -11 : 0;
     const momScore = bandMomentum[getBand(n)];
     const coScore = Math.min(10, coPrev2);
 
@@ -224,13 +225,12 @@ function analyzeRound(targetRound, windowSize) {
       num: n,
       freq: Number(freq.toFixed(1)),
       lastGap,
-      recent5Hits: Number(recent5Hits.toFixed(1)),
+      recent5Hits: Number(recentHits.toFixed(1)),
       score: Number(rawScore.toFixed(1)),
       isPrevMain: latestMain.has(n)
     });
   }
 
-  // 동점 시 6~9회 회귀 구간 우선 → 낮은 최근 출현 → 번호순
   stats.sort((a, b) =>
     (b.score - a.score) ||
     (getReturnTiePriority(b) - getReturnTiePriority(a)) ||
@@ -239,11 +239,21 @@ function analyzeRound(targetRound, windowSize) {
   );
 
   const bandQuota = [0, 0, 0, 0, 0];
+  const bandBonusQuotaUsed = [0, 0, 0, 0, 0];
   const compressed12 = [];
-  for (const item of stats) {
+  const twelfthScore = stats[11] ? stats[11].score : 0;
+
+  for (let i = 0; i < stats.length; i++) {
     if (compressed12.length >= 12) break;
+    const item = stats[i];
     const b = getBand(item.num);
-    if (bandQuota[b] >= 4) continue;
+    const canUseException = (i < 5 || (item.score - twelfthScore) >= 10) && bandBonusQuotaUsed[b] < 1;
+
+    if (bandQuota[b] >= 4) {
+      if (!canUseException) continue;
+      bandBonusQuotaUsed[b]++;
+    }
+
     bandQuota[b]++;
     compressed12.push(item);
   }
@@ -263,7 +273,6 @@ function analyzeRound(targetRound, windowSize) {
   };
 }
 
-// ===== 🎯 압축 12수 전용 10조합 생성기 (12수 × 5회 = 60슬롯 균등 배분 기반) =====
 function generateTenCombosFrom12(compressed12, method) {
   const pool = compressed12.slice(0, 12);
   if (pool.length < 6) return [];
@@ -279,6 +288,7 @@ function generateTenCombosFrom12(compressed12, method) {
   for (let c = 0; c < totalCombos; c++) {
     const picked = [];
     const bandUsed = [0, 0, 0, 0, 0];
+    const isClusterSlot = (method === 'hybrid' && c < 3);
 
     while (picked.length < 6) {
       let candidates = pool.filter(item => !picked.includes(item.num) && usage[item.num] < maxUsagePerNum);
@@ -306,17 +316,19 @@ function generateTenCombosFrom12(compressed12, method) {
         const b = getBand(item.num);
         const tieBreaker = ((c * 7 + rankIdx * 3) % 12) * 0.25;
 
-        let val = remQuota * 30 - pairDup * 18 - bandUsed[b] * 10 + tieBreaker;
+        let val = 0;
 
-        if (method === 'core') {
-          val += (rankIdx < 6 ? 14 : 0) - pairDup * 10;
+        if (isClusterSlot) {
+          val = item.score * 1.2 + (12 - rankIdx) * 2.5 - pairDup * 5 + tieBreaker;
+        } else if (method === 'core') {
+          val = remQuota * 22 - pairDup * 10 - bandUsed[b] * 7 + (rankIdx < 6 ? 16 : 0) + tieBreaker;
         } else if (method === 'spread') {
-          val -= pairDup * 28 + adjCnt * 8 + bandUsed[b] * 8;
+          val = remQuota * 32 - pairDup * 28 - adjCnt * 8 - bandUsed[b] * 10 + tieBreaker;
         } else if (method === 'cycle') {
           const inCycle = (item.lastGap >= 2 && item.lastGap <= 9) ? 16 : 0;
-          val += inCycle;
+          val = remQuota * 28 - pairDup * 16 - bandUsed[b] * 9 + inCycle + tieBreaker;
         } else {
-          val += item.score * 0.35 - adjCnt * 3;
+          val = remQuota * 30 - pairDup * 18 - bandUsed[b] * 10 + item.score * 0.35 - adjCnt * 3 + tieBreaker;
         }
 
         if (val > bestVal) {
@@ -368,7 +380,9 @@ function ballHtml(num, winMain, winBonus) {
 function renderOutput() {
   const out = document.getElementById('output');
   const targetRound = parseInt(document.getElementById('targetRound').value, 10);
-  const windowSize = Math.max(5, Math.min(28, parseInt(document.getElementById('windowSize').value, 10) || 15));
+  const winInput = document.getElementById('windowSize');
+  const windowSize = Math.max(2, Math.min(10, parseInt(winInput.value, 10) || 6));
+  winInput.value = windowSize;
 
   if (!_mode || !targetRound) return;
 
@@ -396,7 +410,7 @@ function renderOutput() {
     ? (actualRow
         ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 실제 당첨번호</span>${in12Badge}</div><div class="win-strip">${actualRow.slice(1, 7).map(n => `<span class="ball hit">${String(n).padStart(2,'0')}</span>`).join('')}<span style="color:#94a3b8;font-weight:bold">+</span><span class="ball bonus">${String(actualRow[7]).padStart(2,'0')}</span></div></div>`
         : `<div class="panel"><div class="empty">${targetRound}회 당첨 데이터가 없습니다.</div></div>`)
-    : `<div class="panel"><div class="panel-title"><span>${targetRound}회 예측 모드 (직전 기준: ${analysis.latestRound}회 · 최근 ${analysis.historyCount}회 분석)</span></div><div style="font-size:12px;color:#94a3b8">6~9회 회귀 동점 우선 압축 12수 선발 후, 해당 12수에서만 10조합(${METHOD_LABELS[_method]}) 생성</div></div>`;
+    : `<div class="panel"><div class="panel-title"><span>${targetRound}회 예측 모드 (직전 기준: ${analysis.latestRound}회 · 최근 ${analysis.historyCount}회 분석)</span></div><div style="font-size:12px;color:#94a3b8">압축 12수 선발 후, 해당 12수에서만 10조합(${METHOD_LABELS[_method]}) 생성</div></div>`;
 
   const top12Html = top12.map((item, idx) => {
     const isHit = winMain && winMain.includes(item.num);
@@ -407,7 +421,7 @@ function renderOutput() {
         <span class="cand-rank">#${idx + 1}</span>
         ${ballHtml(item.num, winMain, winBonus)}
         <div class="cand-score">${item.score}점</div>
-        <div class="cand-meta">간격 ${item.lastGap}회 · 최근5회 ${item.recent5Hits}</div>
+        <div class="cand-meta">간격 ${item.lastGap}회 · 최근출현 ${item.recent5Hits}</div>
       </div>
     `;
   }).join('');
@@ -446,7 +460,7 @@ function renderOutput() {
   out.innerHTML = `
     ${winSection}
     <div class="panel">
-      <div class="panel-title"><span>압축 12수 (전 구간 균형 · 회귀 동점 우선) ${in12Badge}</span><span style="font-size:12px;color:#94a3b8">10조합 모집단</span></div>
+      <div class="panel-title"><span>압축 12수 (쿼터 스마트 예외 · 회귀 동점 우선) ${in12Badge}</span><span style="font-size:12px;color:#94a3b8">10조합 모집단</span></div>
       <div class="top12-grid">${top12Html}</div>
     </div>
     <div class="panel">
@@ -456,7 +470,7 @@ function renderOutput() {
     <div class="panel">
       <div class="panel-title"><span>전체 상위 20수 지표 (압축 12수 편입 여부)</span></div>
       <table>
-        <thead><tr><th>순위</th><th>번호</th><th>선발</th><th>점수</th><th>출현</th><th>미출현간격</th><th>최근5회</th></tr></thead>
+        <thead><tr><th>순위</th><th>번호</th><th>선발</th><th>점수</th><th>출현</th><th>미출현간격</th><th>최근출현</th></tr></thead>
         <tbody>${tableRows}</tbody>
       </table>
     </div>
