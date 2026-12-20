@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>🎯 개선된 압축 12수 &amp; 12수 기반 10조합 분석기 (분석범위 2~10회)</title>
+<title>🎯 12수/20수 → 10조합 분석기 (10번째 조합 = 12수 밖 + 장기 미출수)</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0b0d12;color:#f1f5f9;font-family:'Segoe UI',sans-serif;padding:24px;max-width:1100px;margin:0 auto}
@@ -27,7 +27,8 @@ h1{color:#38bdf8;font-size:22px;margin-bottom:16px;padding-bottom:10px;border-bo
 .ball.hit{background:#22c55e;color:#041208;border-color:#bbf7d0;box-shadow:0 0 10px rgba(34,197,94,.5)}
 .ball.bonus{background:#ef4444;color:#fff;border-color:#fecaca}
 .ball.bonus-hit{background:#f97316;color:#fff;border-color:#fed7aa;box-shadow:0 0 10px rgba(249,115,22,.6)}
-.top12-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.ball.outside{background:#1e1b4b;color:#a5b4fc;border-color:#6366f1}
+.top12-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 @media (max-width:760px){.top12-grid{grid-template-columns:repeat(3,1fr)}}
 .cand-card{background:#0b0f17;border:1px solid #263147;border-radius:10px;padding:10px;text-align:center;position:relative}
 .cand-card.hit{border-color:#22c55e;background:#0a1f12}
@@ -38,21 +39,28 @@ h1{color:#38bdf8;font-size:22px;margin-bottom:16px;padding-bottom:10px;border-bo
 .combo-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 @media (max-width:760px){.combo-list{grid-template-columns:1fr}}
 .combo-item{background:#0b0f17;border:1px solid #263147;border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.combo-item.special{border-color:#6366f1;background:#0f0e24}
 .combo-balls{display:flex;gap:5px;flex-wrap:wrap}
 .combo-balls .ball{width:28px;height:28px;font-size:12px}
 .badge{font-size:11px;font-weight:bold;padding:3px 8px;border-radius:999px;background:#1e293b;color:#cbd5e1;white-space:nowrap}
 .badge.good{background:#14532d;color:#86efac}
 .badge.mid{background:#422006;color:#fde047}
+.badge.special{background:#312e81;color:#c7d2fe}
 table{width:100%;border-collapse:collapse;font-size:12px}
 th,td{padding:7px 8px;border-bottom:1px solid #1e293b;text-align:left;font-family:'Consolas',monospace}
 th{color:#94a3b8;font-size:11px}
 .tag-in12{font-size:10px;padding:2px 6px;border-radius:6px;background:#0c4a6e;color:#7dd3fc;font-weight:bold}
+.tag-out{font-size:10px;padding:2px 6px;border-radius:6px;background:#312e81;color:#c7d2fe;font-weight:bold}
 .empty{color:#64748b;text-align:center;padding:28px;font-size:14px}
+.usage-bar{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.usage-chip{font-size:10px;padding:2px 6px;border-radius:6px;background:#1e293b;color:#cbd5e1;font-family:'Consolas',monospace}
+.usage-chip.ok{background:#14532d;color:#86efac}
+.usage-chip.low{background:#422006;color:#fde047}
 </style>
 </head>
 <body>
 
-<h1>🎯 개선된 압축 12수 &amp; 12수 기반 10조합 분석기</h1>
+<h1>🎯 12수/20수 → 10조합 분석기 (10번째 조합 = 12수 밖 + 장기 미출수)</h1>
 
 <div class="bar">
   <div class="field">
@@ -64,11 +72,17 @@ th{color:#94a3b8;font-size:11px}
     <input type="number" id="windowSize" min="2" max="10" value="6">
   </div>
   <div class="field">
-    <label>압축 12수 → 10조합 방법</label>
+    <label>모집단 (조합 대상)</label>
+    <select id="poolMode" onchange="onPoolModeChange()">
+      <option value="12" selected>12수 (상위 12수)</option>
+      <option value="20">20수 (상위 20수)</option>
+    </select>
+  </div>
+  <div class="field">
+    <label>10조합 방법</label>
     <select id="comboMethod" onchange="onComboMethodChange()">
       <option value="hybrid" selected>하이브리드 밀집 (상위결집+분산)</option>
-      <option value="balanced">균형 분산형 (12수×5회 균등)</option>
-      <option value="core">상위 코어형 (1~6위 중심 결합)</option>
+      <option value="balanced">균형 분산형 (균등 배분)</option>
       <option value="spread">완전 분산형 (쌍·구간 중복 최소)</option>
       <option value="cycle">회귀 주기 우선형 (2~9회 간격)</option>
     </select>
@@ -79,13 +93,15 @@ th{color:#94a3b8;font-size:11px}
 </div>
 
 <div id="output" class="panel">
-  <div class="empty">기준 회차와 분석 범위(2~10회), 10조합 방법을 선택한 뒤 <b>예측 분석</b> 또는 <b>당번 검증</b>을 누르세요.</div>
+  <div class="empty">기준 회차, 분석 범위, 모집단(12수/20수), 조합 방법을 선택한 뒤 <b>예측 분석</b> 또는 <b>당번 검증</b>을 누르세요.</div>
 </div>
 
 <script>
 'use strict';
 
 const DATA = [
+[1254,24,33,36,39,41,43,23],
+[1253,6,12,16,20,32,41,18],
 [1252,9,28,23,19,33,44,43],
 [1251,14,29,40,18,19,45,1],
 [1250,28,1,23,18,27,5,8],
@@ -119,14 +135,14 @@ const DATA = [
 
 const METHOD_LABELS = {
   hybrid: '하이브리드 밀집 (상위결집+분산)',
-  balanced: '균형 분산형 (12수×5회 균등)',
-  core: '상위 코어형 (1~6위 중심 결합)',
+  balanced: '균형 분산형 (균등 배분)',
   spread: '완전 분산형 (쌍·구간 중복 최소)',
   cycle: '회귀 주기 우선형 (2~9회 간격)'
 };
 
 let _mode = null;
 let _method = 'hybrid';
+let _poolMode = 12;
 
 function getRow(round) {
   return DATA.find(r => r[0] === round) || null;
@@ -152,20 +168,30 @@ function getReturnTiePriority(item) {
 }
 
 function analyzeRound(targetRound, windowSize) {
-  const history = DATA
+  const windowRows = DATA
     .filter(r => r[0] < targetRound)
     .sort((a, b) => b[0] - a[0])
     .slice(0, windowSize);
 
-  if (history.length < 2) return null;
+  const fullHistory = DATA
+    .filter(r => r[0] < targetRound)
+    .sort((a, b) => b[0] - a[0]);
 
-  const latestRow = history[0];
-  const latestMain = new Set(latestRow.slice(1, 7));
+  if (windowRows.length < 2) return null;
+
+  const latestRow = windowRows[0];
+  const latestMainArr = latestRow.slice(1, 7);
   const latestBonus = latestRow[7];
+  const latestMain = new Set(latestMainArr);
+  const latestAll7 = new Set(latestRow.slice(1, 8));
 
-  const splitIdx = Math.min(4, Math.max(1, Math.floor(history.length / 2)));
-  const recentSlice = history.slice(0, splitIdx);
-  const olderSlice = history.slice(splitIdx);
+  const prevRow = windowRows[1];
+  const prevMain = prevRow ? new Set(prevRow.slice(1, 7)) : new Set();
+  const prevBonus = prevRow ? prevRow[7] : null;
+
+  const splitIdx = Math.min(4, Math.max(1, Math.floor(windowRows.length / 2)));
+  const recentSlice = windowRows.slice(0, splitIdx);
+  const olderSlice = windowRows.slice(splitIdx);
 
   const recentBandCnt = [0, 0, 0, 0, 0];
   const olderBandCnt = [0, 0, 0, 0, 0];
@@ -174,52 +200,88 @@ function analyzeRound(targetRound, windowSize) {
 
   const bandScale = [1, 1, 1, 1, 0.5];
   const recentAvg = recentBandCnt.map((c, b) => (c / Math.max(recentSlice.length, 1)) / bandScale[b]);
-  const olderAvg = olderBandCnt.map((c, b) => (c / Math.max(olderSlice.length, 1)) / bandScale[b]);
+  const olderAvg = olderBandCnt.map((c, b) => olderSlice.length > 0 ? (c / olderSlice.length) / bandScale[b] : 0);
   const bandMomentum = [0, 1, 2, 3, 4].map(b => clamp((olderAvg[b] - recentAvg[b]) * 12, -8, 14));
 
-  const prev2All = history[1] ? new Set(history[1].slice(1, 8)) : new Set();
-  const recentWindow = Math.min(5, history.length);
+  const momWeight = windowSize <= 5 ? 0 : 0.5;
+  const freqWeight = windowSize <= 5 ? 0.4 : 0.75;
+
+  const prev2All = fullHistory[1] ? new Set(fullHistory[1].slice(1, 8)) : new Set();
+  const recentWindow = Math.min(5, windowRows.length);
 
   const stats = [];
   for (let n = 1; n <= 45; n++) {
     let freq = 0;
     let recentHits = 0;
-    let lastGap = history.length + 1;
+    let lastGap = fullHistory.length + 1;
     let coPrev2 = 0;
+    let coLatest = 0;
 
-    for (let idx = 0; idx < history.length; idx++) {
-      const main = history[idx].slice(1, 7);
-      const all7 = history[idx].slice(1, 8);
+    for (let idx = 0; idx < windowRows.length; idx++) {
+      const main = windowRows[idx].slice(1, 7);
+      const all7 = windowRows[idx].slice(1, 8);
       if (all7.includes(n)) {
         const w = main.includes(n) ? 1.0 : 0.6;
         freq += w;
         if (idx < recentWindow) recentHits += w;
-        if (lastGap === history.length + 1) lastGap = idx + 1;
       }
+    }
+
+    for (let idx = 0; idx < fullHistory.length; idx++) {
+      const all7 = fullHistory[idx].slice(1, 8);
       if (all7.includes(n)) {
+        if (lastGap === fullHistory.length + 1) lastGap = idx + 1;
+        for (const p of latestAll7) {
+          if (p !== n && all7.includes(p)) coLatest += 0.5;
+        }
         for (const p2 of prev2All) {
           if (p2 !== n && all7.includes(p2)) coPrev2 += 0.5;
         }
       }
     }
 
-    let cycleScore = 0;
-    if (lastGap === 1) {
-      cycleScore = (n === latestBonus) ? 6 : -9;
-    } else if (lastGap >= 2 && lastGap <= 4) {
-      cycleScore = 16;
-    } else if (lastGap >= 5 && lastGap <= 9) {
-      cycleScore = 16;
-    } else {
-      cycleScore = 10;
+    let latestBonusScore = 0;
+    if (n === latestBonus) {
+      latestBonusScore = 3;
+    } else if (latestMain.has(n)) {
+      if (prevMain.has(n) || n === prevBonus) latestBonusScore = 2;
+      else latestBonusScore = 6;
     }
 
-    const normFreq = (freq / history.length) * 45;
-    const overheatPenalty = recentHits >= Math.min(2.5, recentWindow * 0.6) ? -11 : 0;
-    const momScore = bandMomentum[getBand(n)];
-    const coScore = Math.min(10, coPrev2);
+    const coLatestScore = Math.min(8, coLatest);
 
-    const rawScore = Math.max(5, normFreq + cycleScore + momScore + coScore + overheatPenalty);
+    let cycleScore = 0;
+    if (lastGap === 1) {
+      cycleScore = (n === latestBonus) ? 4 : -12;
+    } else if (lastGap >= 2 && lastGap <= 4) {
+      cycleScore = 14;
+    } else if (lastGap >= 5 && lastGap <= 9) {
+      cycleScore = 12;
+    } else if (lastGap >= 10 && lastGap <= 14) {
+      cycleScore = 16;
+    } else if (lastGap >= 15 && lastGap <= 20) {
+      cycleScore = 10;
+    } else {
+      cycleScore = 5;
+    }
+
+    const inWindow = freq > 0;
+    let coldBonus = 0;
+    if (!inWindow) {
+      if (lastGap >= 5 && lastGap <= 9) coldBonus = 6;
+      else if (lastGap >= 10 && lastGap <= 14) coldBonus = 10;
+      else if (lastGap >= 15 && lastGap <= 20) coldBonus = 12;
+    }
+
+    const normFreq = (freq / windowRows.length) * 45 * freqWeight;
+    const overheatPenalty = recentHits >= Math.min(2.5, windowSize * 0.6) ? -12 : 0;
+    const momScore = bandMomentum[getBand(n)] * momWeight;
+    const coScore = Math.min(8, coPrev2 * 0.7);
+
+    const rawScore = Math.max(5,
+      normFreq + cycleScore + momScore + coScore + coLatestScore
+      + latestBonusScore + overheatPenalty + coldBonus
+    );
 
     stats.push({
       num: n,
@@ -227,7 +289,9 @@ function analyzeRound(targetRound, windowSize) {
       lastGap,
       recent5Hits: Number(recentHits.toFixed(1)),
       score: Number(rawScore.toFixed(1)),
-      isPrevMain: latestMain.has(n)
+      isPrevMain: latestMain.has(n),
+      coLatest: Number(coLatest.toFixed(1)),
+      latestBonusScore
     });
   }
 
@@ -238,6 +302,7 @@ function analyzeRound(targetRound, windowSize) {
     (a.num - b.num)
   );
 
+  const bandMaxQuota = [5, 5, 5, 5, 3];
   const bandQuota = [0, 0, 0, 0, 0];
   const bandBonusQuotaUsed = [0, 0, 0, 0, 0];
   const compressed12 = [];
@@ -249,7 +314,7 @@ function analyzeRound(targetRound, windowSize) {
     const b = getBand(item.num);
     const canUseException = (i < 5 || (item.score - twelfthScore) >= 10) && bandBonusQuotaUsed[b] < 1;
 
-    if (bandQuota[b] >= 4) {
+    if (bandQuota[b] >= bandMaxQuota[b]) {
       if (!canUseException) continue;
       bandBonusQuotaUsed[b]++;
     }
@@ -266,16 +331,42 @@ function analyzeRound(targetRound, windowSize) {
   }
 
   return {
-    historyCount: history.length,
+    historyCount: windowRows.length,
     latestRound: latestRow[0],
     stats,
     compressed12
   };
 }
 
-function generateTenCombosFrom12(compressed12, method) {
-  const pool = compressed12.slice(0, 12);
-  if (pool.length < 6) return [];
+// 10번째 특별 조합: 13~20위 + 20위 밖 장기 미출수
+function generateSpecialCombo(stats, compressed12) {
+  const top12Set = new Set(compressed12.map(x => x.num));
+  const ranks13to20 = stats.slice(12, 20); // 13~20위
+  const outside20 = stats.slice(20).filter(x => !top12Set.has(x.num)); // 20위 밖
+
+  // 20위 밖 장기 미출수: lastGap 큰 순
+  const longAbsent = outside20.slice().sort((a, b) => b.lastGap - a.lastGap);
+
+  // 13~20위에서 4개 (점수 순 상위 4)
+  const from13to20 = ranks13to20.slice(0, 4).map(x => x.num);
+  // 20위 밖 장기 미출수에서 2개 (lastGap 최상위 2)
+  const fromLongAbsent = longAbsent.slice(0, 2).map(x => x.num);
+
+  const picked = [...from13to20, ...fromLongAbsent];
+  // 중복 제거 및 6개 보정
+  const unique = [...new Set(picked)];
+  if (unique.length < 6) {
+    for (const item of stats) {
+      if (unique.length >= 6) break;
+      if (!unique.includes(item.num)) unique.push(item.num);
+    }
+  }
+  return unique.slice(0, 6).sort((a, b) => a - b);
+}
+
+function generateTenCombosFrom20(stats, method) {
+  const pool = stats.slice(0, 20).map(x => x);
+  if (pool.length < 20) return [];
 
   const usage = {};
   const pairCount = {};
@@ -283,12 +374,11 @@ function generateTenCombosFrom12(compressed12, method) {
 
   const combos = [];
   const totalCombos = 10;
-  const maxUsagePerNum = 5;
+  const maxUsagePerNum = 3;
 
   for (let c = 0; c < totalCombos; c++) {
     const picked = [];
     const bandUsed = [0, 0, 0, 0, 0];
-    const isClusterSlot = (method === 'hybrid' && c < 3);
 
     while (picked.length < 6) {
       let candidates = pool.filter(item => !picked.includes(item.num) && usage[item.num] < maxUsagePerNum);
@@ -315,20 +405,18 @@ function generateTenCombosFrom12(compressed12, method) {
 
         const b = getBand(item.num);
         const tieBreaker = ((c * 7 + rankIdx * 3) % 12) * 0.25;
+        const coWeight = (item.coLatest || 0) * 1.5 + (item.latestBonusScore || 0) * 1;
 
         let val = 0;
-
-        if (isClusterSlot) {
-          val = item.score * 1.2 + (12 - rankIdx) * 2.5 - pairDup * 5 + tieBreaker;
-        } else if (method === 'core') {
-          val = remQuota * 22 - pairDup * 10 - bandUsed[b] * 7 + (rankIdx < 6 ? 16 : 0) + tieBreaker;
-        } else if (method === 'spread') {
-          val = remQuota * 32 - pairDup * 28 - adjCnt * 8 - bandUsed[b] * 10 + tieBreaker;
+        if (method === 'spread') {
+          val = remQuota * 45 - pairDup * 40 - adjCnt * 10 - bandUsed[b] * 12 + coWeight + tieBreaker;
         } else if (method === 'cycle') {
-          const inCycle = (item.lastGap >= 2 && item.lastGap <= 9) ? 16 : 0;
-          val = remQuota * 28 - pairDup * 16 - bandUsed[b] * 9 + inCycle + tieBreaker;
+          const inCycle = (item.lastGap >= 2 && item.lastGap <= 9) ? 14 : 0;
+          val = remQuota * 40 - pairDup * 30 - bandUsed[b] * 10 + inCycle + coWeight + tieBreaker;
+        } else if (method === 'balanced') {
+          val = remQuota * 50 - pairDup * 35 - bandUsed[b] * 10 + tieBreaker;
         } else {
-          val = remQuota * 30 - pairDup * 18 - bandUsed[b] * 10 + item.score * 0.35 - adjCnt * 3 + tieBreaker;
+          val = remQuota * 42 - pairDup * 38 - bandUsed[b] * 10 + item.score * 0.3 - adjCnt * 4 + coWeight + tieBreaker;
         }
 
         if (val > bestVal) {
@@ -368,12 +456,112 @@ function generateTenCombosFrom12(compressed12, method) {
   return combos;
 }
 
-function ballHtml(num, winMain, winBonus) {
+function generateTenCombosFrom12(compressed12, stats, method) {
+  const pool = compressed12.slice(0, 12);
+  if (pool.length < 6) return [];
+
+  const usage = {};
+  const pairCount = {};
+  pool.forEach(x => { usage[x.num] = 0; });
+
+  const combos = [];
+  const totalCombos = 10;
+  const maxUsagePerNum = 5;
+
+  for (let c = 0; c < totalCombos; c++) {
+    // 10번째 조합(인덱스 9)은 특별 조합으로 대체
+    if (c === totalCombos - 1) {
+      combos.push(generateSpecialCombo(stats, compressed12));
+      continue;
+    }
+
+    const picked = [];
+    const bandUsed = [0, 0, 0, 0, 0];
+    const isClusterSlot = (method === 'hybrid' && c < 3);
+
+    while (picked.length < 6) {
+      let candidates = pool.filter(item => !picked.includes(item.num) && usage[item.num] < maxUsagePerNum);
+      if (candidates.length === 0) {
+        candidates = pool.filter(item => !picked.includes(item.num));
+      }
+
+      let best = null;
+      let bestVal = -Infinity;
+
+      for (let i = 0; i < candidates.length; i++) {
+        const item = candidates[i];
+        const rankIdx = pool.findIndex(p => p.num === item.num);
+        const remQuota = maxUsagePerNum - usage[item.num];
+
+        let pairDup = 0;
+        let adjCnt = 0;
+        for (const p of picked) {
+          const a = Math.min(p, item.num);
+          const b = Math.max(p, item.num);
+          pairDup += (pairCount[`${a}-${b}`] || 0);
+          if (Math.abs(p - item.num) === 1) adjCnt++;
+        }
+
+        const b = getBand(item.num);
+        const tieBreaker = ((c * 7 + rankIdx * 3) % 12) * 0.25;
+        const coWeight = (item.coLatest || 0) * 2 + (item.latestBonusScore || 0) * 1.5;
+
+        let val = 0;
+        if (isClusterSlot) {
+          val = item.score * 1.2 + coWeight + (12 - rankIdx) * 2.5 - pairDup * 5 + tieBreaker;
+        } else if (method === 'spread') {
+          val = remQuota * 32 - pairDup * 28 - adjCnt * 8 - bandUsed[b] * 10 + coWeight + tieBreaker;
+        } else if (method === 'cycle') {
+          const inCycle = (item.lastGap >= 2 && item.lastGap <= 9) ? 16 : 0;
+          val = remQuota * 28 - pairDup * 16 - bandUsed[b] * 9 + inCycle + coWeight + tieBreaker;
+        } else {
+          val = remQuota * 30 - pairDup * 18 - bandUsed[b] * 10 + item.score * 0.35 - adjCnt * 3 + coWeight + tieBreaker;
+        }
+
+        if (val > bestVal) {
+          bestVal = val;
+          best = item;
+        }
+      }
+
+      if (!best) break;
+      picked.push(best.num);
+      usage[best.num]++;
+      bandUsed[getBand(best.num)]++;
+    }
+
+    picked.sort((a, b) => a - b);
+
+    const sig = picked.join(',');
+    if (!combos.some(prev => prev.join(',') === sig)) {
+      combos.push(picked);
+      for (let i = 0; i < picked.length; i++) {
+        for (let j = i + 1; j < picked.length; j++) {
+          const key = `${picked[i]}-${picked[j]}`;
+          pairCount[key] = (pairCount[key] || 0) + 1;
+        }
+      }
+    } else {
+      const alt = pool
+        .slice()
+        .sort((a, b) => usage[a.num] - usage[b.num] || a.num - b.num)
+        .slice(0, 6)
+        .map(x => x.num)
+        .sort((a, b) => a - b);
+      combos.push(alt);
+    }
+  }
+
+  return combos;
+}
+
+function ballHtml(num, winMain, winBonus, outside12) {
   const isHit = Array.isArray(winMain) && winMain.includes(num);
   const isBonus = winBonus !== null && winBonus !== undefined && num === winBonus;
   let cls = 'ball';
   if (isHit) cls += ' hit';
   else if (isBonus) cls += ' bonus-hit';
+  else if (outside12) cls += ' outside';
   return `<span class="${cls}">${String(num).padStart(2, '0')}</span>`;
 }
 
@@ -398,7 +586,14 @@ function renderOutput() {
 
   const top12 = analysis.compressed12;
   const top12Set = new Set(top12.map(x => x.num));
-  const combos = generateTenCombosFrom12(top12, _method);
+  const top20 = analysis.stats.slice(0, 20);
+
+  let combos;
+  if (_poolMode === 20) {
+    combos = generateTenCombosFrom20(analysis.stats, _method);
+  } else {
+    combos = generateTenCombosFrom12(top12, analysis.stats, _method);
+  }
 
   const in12MainHits = winMain ? top12.filter(x => winMain.includes(x.num)).length : 0;
   const in12BonusHit = winBonus !== null && top12.some(x => x.num === winBonus);
@@ -406,11 +601,17 @@ function renderOutput() {
     ? `<span style="color:#22c55e;font-weight:bold">[12수 내 ${in12MainHits}당${in12BonusHit ? '+1보' : ''}]</span>`
     : '';
 
+  const in20MainHits = winMain ? top20.filter(x => winMain.includes(x.num)).length : 0;
+  const in20BonusHit = winBonus !== null && top20.some(x => x.num === winBonus);
+  const in20Badge = (_mode === 'verify' && actualRow)
+    ? `<span style="color:#38bdf8;font-weight:bold">[20수 내 ${in20MainHits}당${in20BonusHit ? '+1보' : ''}]</span>`
+    : '';
+
   const winSection = (_mode === 'verify')
     ? (actualRow
-        ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 실제 당첨번호</span>${in12Badge}</div><div class="win-strip">${actualRow.slice(1, 7).map(n => `<span class="ball hit">${String(n).padStart(2,'0')}</span>`).join('')}<span style="color:#94a3b8;font-weight:bold">+</span><span class="ball bonus">${String(actualRow[7]).padStart(2,'0')}</span></div></div>`
+        ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 실제 당첨번호</span>${in12Badge} ${in20Badge}</div><div class="win-strip">${actualRow.slice(1, 7).map(n => `<span class="ball hit">${String(n).padStart(2,'0')}</span>`).join('')}<span style="color:#94a3b8;font-weight:bold">+</span><span class="ball bonus">${String(actualRow[7]).padStart(2,'0')}</span></div></div>`
         : `<div class="panel"><div class="empty">${targetRound}회 당첨 데이터가 없습니다.</div></div>`)
-    : `<div class="panel"><div class="panel-title"><span>${targetRound}회 예측 모드 (직전 기준: ${analysis.latestRound}회 · 최근 ${analysis.historyCount}회 분석)</span></div><div style="font-size:12px;color:#94a3b8">압축 12수 선발 후, 해당 12수에서만 10조합(${METHOD_LABELS[_method]}) 생성</div></div>`;
+    : `<div class="panel"><div class="panel-title"><span>${targetRound}회 예측 모드 (직전 기준: ${analysis.latestRound}회 · 최근 ${analysis.historyCount}회 분석)</span></div><div style="font-size:12px;color:#94a3b8">모집단 ${_poolMode}수 · 조합 방법 ${METHOD_LABELS[_method]} · 10번째 조합은 12수 밖 + 장기 미출수</div></div>`;
 
   const top12Html = top12.map((item, idx) => {
     const isHit = winMain && winMain.includes(item.num);
@@ -419,9 +620,9 @@ function renderOutput() {
     return `
       <div class="${cardCls}">
         <span class="cand-rank">#${idx + 1}</span>
-        ${ballHtml(item.num, winMain, winBonus)}
+        ${ballHtml(item.num, winMain, winBonus, false)}
         <div class="cand-score">${item.score}점</div>
-        <div class="cand-meta">간격 ${item.lastGap}회 · 최근출현 ${item.recent5Hits}</div>
+        <div class="cand-meta">간격 ${item.lastGap}회 · 최근 ${item.recent5Hits} · 동반 ${item.coLatest}</div>
       </div>
     `;
   }).join('');
@@ -429,48 +630,65 @@ function renderOutput() {
   const combosHtml = combos.map((c, i) => {
     const hits = winMain ? c.filter(n => winMain.includes(n)).length : 0;
     const bHit = winBonus !== null && c.includes(winBonus);
-    let badgeText = '예측';
-    let badgeCls = 'badge';
+    const isSpecial = (i === combos.length - 1);
+    let badgeText = isSpecial ? '12수밖+장기' : '예측';
+    let badgeCls = isSpecial ? 'badge special' : 'badge';
     if (_mode === 'verify' && actualRow) {
-      badgeText = `${hits}적중${bHit ? '+보' : ''}`;
+      badgeText = `${hits}적중${bHit ? '+보' : ''}${isSpecial ? ' · 특별' : ''}`;
       if (hits >= 3) badgeCls = 'badge good';
       else if (hits >= 1 || bHit) badgeCls = 'badge mid';
+      else if (isSpecial) badgeCls = 'badge special';
     }
+    const hasOutside = c.some(n => !top12Set.has(n));
     return `
-      <div class="combo-item">
-        <span style="font-family:'Consolas',monospace;color:#38bdf8;font-weight:bold">#${String(i + 1).padStart(2, '0')}</span>
-        <div class="combo-balls">${c.map(n => ballHtml(n, winMain, winBonus)).join('')}</div>
+      <div class="combo-item${isSpecial ? ' special' : ''}">
+        <span style="font-family:'Consolas',monospace;color:${isSpecial ? '#c7d2fe' : '#38bdf8'};font-weight:bold">#${String(i + 1).padStart(2, '0')}</span>
+        <div class="combo-balls">${c.map(n => ballHtml(n, winMain, winBonus, isSpecial && !top12Set.has(n))).join('')}</div>
         <span class="${badgeCls}">${badgeText}</span>
       </div>
     `;
   }).join('');
 
+  let usageHtml = '';
+  if (_poolMode === 20) {
+    const usageMap = {};
+    top20.forEach(x => { usageMap[x.num] = 0; });
+    combos.forEach(c => c.forEach(n => { if (usageMap[n] !== undefined) usageMap[n]++; }));
+    usageHtml = `<div class="panel"><div class="panel-title"><span>20수 사용 횟수 (목표 3회)</span></div><div class="usage-bar">${top20.map(x => {
+      const u = usageMap[x.num];
+      const cls = u === 3 ? 'usage-chip ok' : 'usage-chip low';
+      return `<span class="${cls}">${String(x.num).padStart(2,'0')} × ${u}</span>`;
+    }).join('')}</div></div>`;
+  }
+
   const tableRows = analysis.stats.slice(0, 20).map((s, idx) => `
     <tr>
       <td>${idx + 1}</td>
-      <td>${ballHtml(s.num, winMain, winBonus)}</td>
-      <td>${top12Set.has(s.num) ? '<span class="tag-in12">압축12</span>' : '-'}</td>
+      <td>${ballHtml(s.num, winMain, winBonus, false)}</td>
+      <td>${top12Set.has(s.num) ? '<span class="tag-in12">압축12</span>' : '<span class="tag-out">12수밖</span>'}</td>
       <td>${s.score}</td>
       <td>${s.freq}</td>
       <td>${s.lastGap}회전</td>
       <td>${s.recent5Hits}</td>
+      <td>${s.coLatest}</td>
     </tr>
   `).join('');
 
   out.innerHTML = `
     ${winSection}
     <div class="panel">
-      <div class="panel-title"><span>압축 12수 (쿼터 스마트 예외 · 회귀 동점 우선) ${in12Badge}</span><span style="font-size:12px;color:#94a3b8">10조합 모집단</span></div>
+      <div class="panel-title"><span>압축 12수 (직전회차·동반수 가중) ${in12Badge}</span><span style="font-size:12px;color:#94a3b8">12수 모드 모집단</span></div>
       <div class="top12-grid">${top12Html}</div>
     </div>
     <div class="panel">
-      <div class="panel-title"><span>압축 12수 기반 10조합</span><span style="font-size:12px;color:#f59e0b;font-weight:bold">${METHOD_LABELS[_method]}</span></div>
+      <div class="panel-title"><span>${_poolMode}수 기반 10조합</span><span style="font-size:12px;color:#f59e0b;font-weight:bold">${METHOD_LABELS[_method]} · 10번째 조합 = 12수 밖 + 장기 미출수</span></div>
       <div class="combo-list">${combosHtml}</div>
     </div>
+    ${usageHtml}
     <div class="panel">
       <div class="panel-title"><span>전체 상위 20수 지표 (압축 12수 편입 여부)</span></div>
       <table>
-        <thead><tr><th>순위</th><th>번호</th><th>선발</th><th>점수</th><th>출현</th><th>미출현간격</th><th>최근출현</th></tr></thead>
+        <thead><tr><th>순위</th><th>번호</th><th>선발</th><th>점수</th><th>출현</th><th>미출현간격</th><th>최근출현</th><th>동반수</th></tr></thead>
         <tbody>${tableRows}</tbody>
       </table>
     </div>
@@ -480,17 +698,24 @@ function renderOutput() {
 function runAnalysis(mode) {
   _mode = mode;
   _method = document.getElementById('comboMethod').value;
+  _poolMode = parseInt(document.getElementById('poolMode').value, 10);
   renderOutput();
 }
 
 function applyComboMethod() {
   _method = document.getElementById('comboMethod').value;
+  _poolMode = parseInt(document.getElementById('poolMode').value, 10);
   if (!_mode) _mode = 'predict';
   renderOutput();
 }
 
 function onComboMethodChange() {
   _method = document.getElementById('comboMethod').value;
+  if (_mode) renderOutput();
+}
+
+function onPoolModeChange() {
+  _poolMode = parseInt(document.getElementById('poolMode').value, 10);
   if (_mode) renderOutput();
 }
 
