@@ -258,6 +258,12 @@ th{color:var(--muted);font-size:11px}
 .kv-box{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px}
 .kv-label{font-size:11px;color:var(--muted)}
 .kv-val{font-size:15px;font-weight:900;color:#fff;margin-top:2px;font-family:'Consolas',monospace}
+
+/* ===== 강력 2수 표시 숨김 (기능은 유지) ===== */
+.strong-card.s2,
+.tag-strong2,
+.cand-card.strong2 { display: none !important; }
+.strong-grid { grid-template-columns: 1fr; }
 </style>
 </head>
 <body>
@@ -777,7 +783,7 @@ function generateTop12PairCombos(compressed12, firstEight=[], top20PairScore=nul
     for(let i=start;i<n;i++){cur.push(pool[i]);rec(i+1,cur);cur.pop();}
   };
   rec(0,[]);
-  candidates.sort((a,b)=>(b.hasStrong1-a.hasStrong1)||(a.tier-b.tier)||(a.maxOverlap-b.maxOverlap)||(b.pairAffinity-a.pairAffinity)||(a.sumOverlap-a.sumOverlap)||a.sig.localeCompare(b.sig));
+  candidates.sort((a,b)=>(b.hasStrong1-a.hasStrong1)||(a.tier-b.tier)||(a.maxOverlap-b.maxOverlap)||(b.pairAffinity-a.pairAffinity)||(a.sumOverlap-b.sumOverlap)||a.sig.localeCompare(b.sig));
   const valid = arr=>Array.isArray(arr)&&arr.length===6&&arr.every(x=>poolSet.has(x));
   const combo9 = valid(candidates[0]?.combo)?candidates[0].combo:pool.slice(0,6).sort((a,b)=>a-b);
   const combo10 = candidates.slice(1).find(x=>valid(x.combo)&&x.combo.join(',')!==combo9.join(',')&&overlapCount(combo9,x.combo)<=3&&(!strong1Num||x.combo.includes(strong1Num)))?.combo
