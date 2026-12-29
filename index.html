@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>🎯 12수/20수 → 10조합 분석기 (원탭 회차·범위 조절판)</title>
+<title>🎯 12수/20수 → 10조합 분석기 (직접 당번 입력·검증판)</title>
 <style>
 :root{
   --bg:#0b0d12;
@@ -29,11 +29,14 @@ h1{color:var(--accent);font-size:19px;margin-bottom:12px;padding-bottom:10px;bor
 }
 @media (max-width:760px){.bar{grid-template-columns:1fr}}
 .field{display:flex;flex-direction:column;gap:6px}
-.field label{font-size:12px;color:var(--muted);font-weight:bold;display:flex;justify-content:space-between;align-items:center}
-.field select{
+.field.full{grid-column:1 / -1}
+.field label{font-size:12px;color:var(--muted);font-weight:bold;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.field select,.field input[type="text"]{
   background:var(--panel-2);border:1px solid #334155;color:#fff;
-  min-height:44px;padding:8px 10px;border-radius:10px;font-size:14px;width:100%
+  min-height:44px;padding:8px 12px;border-radius:10px;font-size:14px;width:100%
 }
+.manual-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.manual-hint{font-size:11px;color:var(--muted)}
 
 .stepper{display:grid;grid-template-columns:46px 1fr 46px;gap:6px;align-items:center}
 .step-btn{
@@ -213,6 +216,17 @@ th{color:var(--muted);font-size:11px}
     </select>
   </div>
 
+  <div class="field full">
+    <label for="manualWinInput">
+      <span>직접 당번 입력 (미등록 회차 검증용 · 6개 또는 6+보너스)</span>
+      <span class="manual-hint" id="manualStatus"></span>
+    </label>
+    <div class="manual-row">
+      <input type="text" id="manualWinInput" inputmode="numeric" placeholder="예: 3, 11, 18, 27, 35, 42, 9" onkeydown="if(event.key==='Enter')runAnalysis('verify')">
+      <button type="button" class="btn btn-ghost" onclick="clearManualWin()">비우기</button>
+    </div>
+  </div>
+
   <div class="btn-row">
     <button class="btn btn-primary" onclick="runAnalysis('predict')">예측 분석</button>
     <button class="btn btn-verify" onclick="runAnalysis('verify')">당번 검증</button>
@@ -309,6 +323,19 @@ function getReturnTiePriority(item){
   if(item.lastGap>=2&&item.lastGap<=5) return 2;
   if(item.lastGap>9) return 1;
   return 0;
+}
+
+function parseManualNumbers(raw){
+  if(!raw) return null;
+  const parts = raw.split(/[^0-9]+/).map(x=>parseInt(x,10)).filter(n=>n>=1&&n<=45);
+  const uniq = Array.from(new Set(parts));
+  return uniq.length>=6 ? uniq.slice(0,7) : null;
+}
+
+function clearManualWin(){
+  document.getElementById('manualWinInput').value = '';
+  document.getElementById('manualStatus').textContent = '';
+  renderOutput();
 }
 
 function syncWindowChips(w){
@@ -696,9 +723,25 @@ function renderOutput(){
     return;
   }
 
-  const actualRow = (_mode==='verify') ? getRow(targetRound) : null;
-  const hasActual = actualRow && actualRow.slice(1,8).some(n=>n>0);
-  const winAll7 = hasActual ? actualRow.slice(1,8) : null;
+  const actualRow = getRow(targetRound);
+  const dbWin = (actualRow && actualRow.slice(1,8).some(n=>n>0)) ? actualRow.slice(1,8) : null;
+  const rawManual = document.getElementById('manualWinInput').value.trim();
+  const manualWin = parseManualNumbers(rawManual);
+  const manualStatus = document.getElementById('manualStatus');
+
+  if(rawManual && !manualWin){
+    manualStatus.textContent = '1~45 사이 중복 없이 6개 이상 입력하세요';
+    manualStatus.style.color = '#fbbf24';
+  } else if(manualWin && !dbWin){
+    manualStatus.textContent = `직접 당번 ${manualWin.length}개 적용됨`;
+    manualStatus.style.color = '#86efac';
+  } else {
+    manualStatus.textContent = '';
+  }
+
+  const winAll7 = dbWin || manualWin;
+  const hasActual = Array.isArray(winAll7) && winAll7.length >= 6;
+  const sourceLabel = dbWin ? '확정' : (manualWin ? '직접입력' : '');
 
   const top12 = analysis.compressed12;
   _latestTop12Csv = top12.map(x=>x.num).join(', ');
@@ -721,27 +764,26 @@ function renderOutput(){
   const s1Hit = winAll7 ? winAll7.includes(strong1Num) : false;
   const s2Hit = winAll7 ? winAll7.includes(strong2Num) : false;
 
+  const totalCount = winAll7 ? winAll7.length : 7;
   const in12Hits = winAll7 ? top12.filter(x=>winAll7.includes(x.num)).length : 0;
   const in20Hits = winAll7 ? top20.filter(x=>winAll7.includes(x.num)).length : 0;
   const comboHitsArr = winAll7 ? combos.map(c=>c.filter(n=>winAll7.includes(n)).length) : [];
   const maxComboHit = comboHitsArr.length ? Math.max(...comboHitsArr) : 0;
   const count3Plus = comboHitsArr.filter(h=>h>=3).length;
 
-  const winSection = (_mode==='verify')
-    ? (hasActual
-      ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 당첨번호</span><span>12수 ${in12Hits}/7 · 20수 ${in20Hits}/7</span></div><div class="win-strip">${winAll7.map(n=>`<span class="ball hit" onclick="openDetailPopup(${n})">${String(n).padStart(2,'0')}</span>`).join('')}</div><div class="diag">10조합 최고 일치 ${maxComboHit}개 · 3개 이상 일치 ${count3Plus}조합</div></div>`
-      : `<div class="panel"><div class="empty">${targetRound}회 당첨 데이터가 없습니다. (최신: ${getMaxRound()}회)</div></div>`)
-    : `<div class="panel"><div class="panel-title"><span>${targetRound}회 기준 (직전 ${analysis.latestRound}회 · ${windowSize}회 범위)</span></div></div>`;
+  const winSection = hasActual
+    ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 당첨번호 (${sourceLabel})</span><span>12수 ${in12Hits}/${totalCount} · 20수 ${in20Hits}/${totalCount}</span></div><div class="win-strip">${winAll7.map(n=>`<span class="ball hit" onclick="openDetailPopup(${n})">${String(n).padStart(2,'0')}</span>`).join('')}</div><div class="diag">10조합 최고 일치 ${maxComboHit}개 · 3개 이상 일치 ${count3Plus}조합</div></div>`
+    : `<div class="panel"><div class="panel-title"><span>${targetRound}회 기준 (직전 ${analysis.latestRound}회 · ${windowSize}회 범위)</span></div><div class="empty" style="padding:12px">등록된 당첨번호가 없습니다. 위 <b>직접 당번 입력</b>에 번호를 넣고 당번 검증을 누르세요.</div></div>`;
 
   const strongSection = `
     <div class="panel">
       <div class="panel-title"><span>강력 1수 · 강력 2수</span></div>
       <div class="strong-grid">
-        <div class="strong-card s1 ${(_mode==='verify'&&hasActual&&s1Hit)?'hit-card':''}">
+        <div class="strong-card s1 ${(hasActual&&s1Hit)?'hit-card':''}">
           <div class="strong-head"><span class="strong-role">강력 1수</span><span style="font-size:11px;color:#cbd5e1">#${strongPicksFinal.strong1.rankIdx+1}</span></div>
           <div class="strong-body">${ballHtml(strong1Num,winAll7,carrySet)}<div class="strong-meta">점수 ${strongPicksFinal.strong1.item.score} · 간격 ${strongPicksFinal.strong1.item.lastGap}회 · 동반 ${strongPicksFinal.strong1.item.coLatest}</div></div>
         </div>
-        <div class="strong-card s2 ${(_mode==='verify'&&hasActual&&s2Hit)?'hit-card':''}">
+        <div class="strong-card s2 ${(hasActual&&s2Hit)?'hit-card':''}">
           <div class="strong-head"><span class="strong-role">강력 2수</span><span style="font-size:11px;color:#cbd5e1">#${strongPicksFinal.strong2.rankIdx+1}</span></div>
           <div class="strong-body">${ballHtml(strong2Num,winAll7,carrySet)}<div class="strong-meta">점수 ${strongPicksFinal.strong2.item.score} · 간격 ${strongPicksFinal.strong2.item.lastGap}회 · 동반 ${strongPicksFinal.strong2.item.coLatest}</div></div>
         </div>
