@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>🎯 12수/20수 → 10조합 분석기 (직접 당번 입력·검증판)</title>
+<title>🎯 12수/20수 → 5·10조합 분석기 (예측 시 팝업 자동연동판)</title>
 <style>
 :root{
   --bg:#0b0d12;
@@ -25,7 +25,7 @@ h1{color:var(--accent);font-size:19px;margin-bottom:12px;padding-bottom:10px;bor
 
 .bar{
   background:var(--panel);border:1px solid var(--line);border-radius:14px;
-  padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px
+  padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px
 }
 @media (max-width:760px){.bar{grid-template-columns:1fr}}
 .field{display:flex;flex-direction:column;gap:6px}
@@ -168,7 +168,7 @@ th{color:var(--muted);font-size:11px}
 </head>
 <body>
 
-<h1>🎯 12수/20수 → 10조합 분석기</h1>
+<h1>🎯 12수/20수 → 조합 분석기</h1>
 
 <div class="bar">
   <div class="field">
@@ -202,6 +202,14 @@ th{color:var(--muted);font-size:11px}
   </div>
 
   <div class="field">
+    <label for="comboCount">조합 개수</label>
+    <select id="comboCount" onchange="onComboCountChange()">
+      <option value="5">5조합 (1~5)</option>
+      <option value="10" selected>10조합 (1~10)</option>
+    </select>
+  </div>
+
+  <div class="field">
     <label for="poolMode">모집단</label>
     <select id="poolMode" onchange="onPoolModeChange()">
       <option value="12" selected>12수</option>
@@ -210,9 +218,9 @@ th{color:var(--muted);font-size:11px}
   </div>
 
   <div class="field">
-    <label for="comboMethod">10조합 방식</label>
+    <label for="comboMethod">조합 방식</label>
     <select id="comboMethod" onchange="onComboMethodChange()">
-      <option value="trace1250" selected>기본 10조합</option>
+      <option value="trace1250" selected>기본 조합</option>
     </select>
   </div>
 
@@ -230,8 +238,8 @@ th{color:var(--muted);font-size:11px}
   <div class="btn-row">
     <button class="btn btn-primary" onclick="runAnalysis('predict')">예측 분석</button>
     <button class="btn btn-verify" onclick="runAnalysis('verify')">당번 검증</button>
-    <button class="btn btn-method" onclick="applyComboMethod()">10조합 생성</button>
-    <button class="btn btn-popup" onclick="openCombosPopup()">10조합 팝업</button>
+    <button class="btn btn-method" onclick="applyComboMethod()">조합 생성</button>
+    <button class="btn btn-popup" id="popupBtn" onclick="openCombosPopup()">조합 팝업</button>
     <button class="btn btn-ghost" onclick="copyTop12Csv()">12수 복사</button>
   </div>
 </div>
@@ -244,11 +252,11 @@ th{color:var(--muted);font-size:11px}
   <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="combosTitle">
     <div class="sheet-handle"></div>
     <div class="sheet-head">
-      <div class="sheet-title" id="combosTitle">10조합</div>
+      <div class="sheet-title" id="combosTitle">조합 팝업</div>
       <button class="sheet-close" onclick="closeModal('combosModal')">✕</button>
     </div>
     <div class="panel-actions" style="margin-bottom:10px">
-      <button class="btn-copy" onclick="copyCombosText()">10조합 복사</button>
+      <button class="btn-copy" id="copyCombosBtn" onclick="copyCombosText()">전체 복사</button>
       <button class="btn-copy" onclick="copyTop12Csv()">12수 복사</button>
       <span id="modalCopyStatus" class="copy-status"></span>
     </div>
@@ -309,6 +317,7 @@ const DATA = [
 let _mode = 'predict';
 let _method = 'trace1250';
 let _poolMode = 12;
+let _comboCount = 10;
 let _latestTop12Csv = '';
 let _latestCombos = [];
 let _latestState = null;
@@ -323,6 +332,16 @@ function getReturnTiePriority(item){
   if(item.lastGap>=2&&item.lastGap<=5) return 2;
   if(item.lastGap>9) return 1;
   return 0;
+}
+
+function getActiveCombos(){
+  return _latestCombos.slice(0, _comboCount);
+}
+
+function syncComboCountLabels(){
+  document.getElementById('popupBtn').textContent = `${_comboCount}조합 팝업`;
+  document.getElementById('combosTitle').textContent = `${_comboCount}조합`;
+  document.getElementById('copyCombosBtn').textContent = `${_comboCount}조합 복사`;
 }
 
 function parseManualNumbers(raw){
@@ -662,8 +681,9 @@ function fallbackCopy(text, cb){
 }
 function copyTop12Csv(){if(_latestTop12Csv) copyText(_latestTop12Csv,'copyStatus');}
 function copyCombosText(){
-  if(!_latestCombos.length) return;
-  copyText(_latestCombos.map((c,i)=>`#${String(i+1).padStart(2,'0')}: ${c.map(n=>String(n).padStart(2,'0')).join(', ')}`).join('\n'),'modalCopyStatus');
+  const active = getActiveCombos();
+  if(!active.length) return;
+  copyText(active.map((c,i)=>`#${String(i+1).padStart(2,'0')}: ${c.map(n=>String(n).padStart(2,'0')).join(', ')}`).join('\n'),'modalCopyStatus');
 }
 
 function openModal(id){document.getElementById(id).classList.add('open');}
@@ -674,10 +694,12 @@ document.addEventListener('keydown',e=>{
 });
 
 function openCombosPopup(){
-  if(!_latestCombos.length) runAnalysis('predict');
+  if(!_latestCombos.length) runAnalysis('predict', false);
+  syncComboCountLabels();
   const st = _latestState;
+  const active = getActiveCombos();
   const body = document.getElementById('combosModalBody');
-  body.innerHTML = _latestCombos.map((c,i)=>`
+  body.innerHTML = active.map((c,i)=>`
     <div class="combo-item">
       <span class="combo-idx">#${String(i+1).padStart(2,'0')}</span>
       <div class="combo-balls">${c.map(n=>ballHtml(n,st?.winAll7,st?.carrySet)).join('')}</div>
@@ -692,14 +714,14 @@ function openDetailPopup(num){
   const idx = st.stats.findIndex(s=>s.num===num);
   const s = st.stats[idx];
   if(!s) return;
-  const usage = _latestCombos.reduce((a,c)=>a+(c.includes(num)?1:0),0);
+  const usage = getActiveCombos().reduce((a,c)=>a+(c.includes(num)?1:0),0);
   const role = st.top12Set.has(num)?(st.bridgeSet.has(num)?'브리지':'코어10'):'밖';
   document.getElementById('detailTitle').textContent = `${String(num).padStart(2,'0')}번 상세`;
   document.getElementById('detailModalBody').innerHTML = `
     <div style="display:flex;align-items:center;gap:10px">${ballHtml(num,st.winAll7,st.carrySet)}<span style="font-size:13px;color:#cbd5e1">전체 ${idx+1}위 · ${role}</span></div>
     <div class="detail-kv">
       <div class="kv-box"><div class="kv-label">점수</div><div class="kv-val">${s.score}</div></div>
-      <div class="kv-box"><div class="kv-label">10조합 포함</div><div class="kv-val">${usage}회</div></div>
+      <div class="kv-box"><div class="kv-label">${_comboCount}조합 포함</div><div class="kv-val">${usage}회</div></div>
       <div class="kv-box"><div class="kv-label">출현 / 간격</div><div class="kv-val">${s.freq}회 / ${s.lastGap}전</div></div>
       <div class="kv-box"><div class="kv-label">동반</div><div class="kv-val">${s.coLatest}</div></div>
     </div>
@@ -708,6 +730,7 @@ function openDetailPopup(num){
 }
 
 function renderOutput(){
+  syncComboCountLabels();
   const out = document.getElementById('output');
   const targetRound = parseInt(document.getElementById('targetRound').value, 10);
   const winInput = document.getElementById('windowSize');
@@ -761,18 +784,20 @@ function renderOutput(){
   _latestCombos = combos;
   _latestState = {_mode, hasActual, winAll7, carrySet, top12Set, bridgeSet, stats:analysis.stats};
 
+  const activeCombos = getActiveCombos();
+
   const s1Hit = winAll7 ? winAll7.includes(strong1Num) : false;
   const s2Hit = winAll7 ? winAll7.includes(strong2Num) : false;
 
   const totalCount = winAll7 ? winAll7.length : 7;
   const in12Hits = winAll7 ? top12.filter(x=>winAll7.includes(x.num)).length : 0;
   const in20Hits = winAll7 ? top20.filter(x=>winAll7.includes(x.num)).length : 0;
-  const comboHitsArr = winAll7 ? combos.map(c=>c.filter(n=>winAll7.includes(n)).length) : [];
+  const comboHitsArr = winAll7 ? activeCombos.map(c=>c.filter(n=>winAll7.includes(n)).length) : [];
   const maxComboHit = comboHitsArr.length ? Math.max(...comboHitsArr) : 0;
   const count3Plus = comboHitsArr.filter(h=>h>=3).length;
 
   const winSection = hasActual
-    ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 당첨번호 (${sourceLabel})</span><span>12수 ${in12Hits}/${totalCount} · 20수 ${in20Hits}/${totalCount}</span></div><div class="win-strip">${winAll7.map(n=>`<span class="ball hit" onclick="openDetailPopup(${n})">${String(n).padStart(2,'0')}</span>`).join('')}</div><div class="diag">10조합 최고 일치 ${maxComboHit}개 · 3개 이상 일치 ${count3Plus}조합</div></div>`
+    ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 당첨번호 (${sourceLabel})</span><span>12수 ${in12Hits}/${totalCount} · 20수 ${in20Hits}/${totalCount}</span></div><div class="win-strip">${winAll7.map(n=>`<span class="ball hit" onclick="openDetailPopup(${n})">${String(n).padStart(2,'0')}</span>`).join('')}</div><div class="diag">${_comboCount}조합 최고 일치 ${maxComboHit}개 · 3개 이상 일치 ${count3Plus}조합</div></div>`
     : `<div class="panel"><div class="panel-title"><span>${targetRound}회 기준 (직전 ${analysis.latestRound}회 · ${windowSize}회 범위)</span></div><div class="empty" style="padding:12px">등록된 당첨번호가 없습니다. 위 <b>직접 당번 입력</b>에 번호를 넣고 당번 검증을 누르세요.</div></div>`;
 
   const strongSection = `
@@ -802,7 +827,7 @@ function renderOutput(){
     return `<div class="${cls}" onclick="openDetailPopup(${item.num})"><span class="cand-rank">#${idx+1}</span>${isS1?'<div class="tag-strong1">1수</div>':isS2?'<div class="tag-strong2">2수</div>':''}${ballHtml(item.num,winAll7,carrySet)}<div class="cand-score">${item.score}</div><div class="cand-meta">간격 ${item.lastGap} · 동반 ${item.coLatest}</div></div>`;
   }).join('');
 
-  const usageMap = {}; pool.forEach(x=>{usageMap[x.num]=0;}); combos.forEach(c=>c.forEach(n=>{if(usageMap[n]!==undefined)usageMap[n]++;}));
+  const usageMap = {}; pool.forEach(x=>{usageMap[x.num]=0;}); activeCombos.forEach(c=>c.forEach(n=>{if(usageMap[n]!==undefined)usageMap[n]++;}));
 
   const tableRows = top20.map((s,idx)=>{
     const tag = top12Set.has(s.num)?(bridgeSet.has(s.num)?'<span class="tag-bridge">브리지</span>':'<span class="tag-in12">12수</span>'):'<span class="tag-out">밖</span>';
@@ -818,7 +843,7 @@ function renderOutput(){
       <div class="top12-grid">${top12Html}</div>
     </div>
     <div class="panel">
-      <div class="panel-title"><span>${_poolMode}수 포함 횟수</span><button class="btn-copy" onclick="openCombosPopup()">10조합 팝업</button></div>
+      <div class="panel-title"><span>${_poolMode}수 포함 횟수 (${_comboCount}조합 기준)</span><button class="btn-copy" onclick="openCombosPopup()">${_comboCount}조합 팝업</button></div>
       <div class="usage-bar">${pool.map(x=>`<span class="usage-chip">${String(x.num).padStart(2,'0')}×${usageMap[x.num]}</span>`).join('')}</div>
     </div>
     <div class="panel">
@@ -828,10 +853,22 @@ function renderOutput(){
   `;
 }
 
-function runAnalysis(mode){_mode=mode;_method='trace1250';_poolMode=parseInt(document.getElementById('poolMode').value,10);renderOutput();}
+function runAnalysis(mode, openPopup=false){
+  _mode = mode;
+  _method = 'trace1250';
+  _poolMode = parseInt(document.getElementById('poolMode').value,10);
+  _comboCount = parseInt(document.getElementById('comboCount').value,10)===5 ? 5 : 10;
+  renderOutput();
+  if(openPopup || mode==='predict') openCombosPopup();
+}
 function applyComboMethod(){_method=document.getElementById('comboMethod').value||'trace1250';if(!_mode)_mode='predict';renderOutput();openCombosPopup();}
 function onComboMethodChange(){_method='trace1250';if(_mode)renderOutput();}
 function onPoolModeChange(){_poolMode=parseInt(document.getElementById('poolMode').value,10);if(_mode)renderOutput();}
+function onComboCountChange(){
+  _comboCount = parseInt(document.getElementById('comboCount').value,10)===5 ? 5 : 10;
+  syncComboCountLabels();
+  if(_mode) renderOutput();
+}
 
 document.addEventListener('DOMContentLoaded',()=>{
   const maxAllowed = getMaxRound()+1;
@@ -840,6 +877,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   roundInput.max = maxAllowed;
   roundInput.value = maxAllowed;
   syncWindowChips(6);
+  syncComboCountLabels();
   renderOutput();
 });
 </script>
