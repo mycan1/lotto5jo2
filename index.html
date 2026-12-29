@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>🎯 12수/20수 → 10조합 분석기 (당첨정보 간결판)</title>
+<title>🎯 12수/20수 → 10조합 분석기 (원탭 회차·범위 조절판)</title>
 <style>
 :root{
   --bg:#0b0d12;
@@ -25,15 +25,35 @@ h1{color:var(--accent);font-size:19px;margin-bottom:12px;padding-bottom:10px;bor
 
 .bar{
   background:var(--panel);border:1px solid var(--line);border-radius:14px;
-  padding:12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px
+  padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px
 }
-@media (max-width:760px){.bar{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.field{display:flex;flex-direction:column;gap:4px}
-.field label{font-size:11px;color:var(--muted);font-weight:bold}
-.field input,.field select{
+@media (max-width:760px){.bar{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:12px;color:var(--muted);font-weight:bold;display:flex;justify-content:space-between;align-items:center}
+.field select{
   background:var(--panel-2);border:1px solid #334155;color:#fff;
-  min-height:42px;padding:8px 10px;border-radius:10px;font-size:14px;width:100%
+  min-height:44px;padding:8px 10px;border-radius:10px;font-size:14px;width:100%
 }
+
+.stepper{display:grid;grid-template-columns:46px 1fr 46px;gap:6px;align-items:center}
+.step-btn{
+  background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:10px;
+  min-height:44px;font-size:18px;font-weight:900;cursor:pointer
+}
+.step-btn:active{background:#334155;transform:scale(.97)}
+.stepper input{
+  background:var(--panel-2);border:1px solid #334155;color:#fff;
+  min-height:44px;border-radius:10px;font-size:16px;font-weight:800;
+  text-align:center;font-family:'Consolas',monospace;width:100%
+}
+
+.chip-row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{
+  background:#182234;color:#cbd5e1;border:1px solid #334155;border-radius:999px;
+  padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;min-height:34px
+}
+.chip.active{background:#0c4a6e;color:#7dd3fc;border-color:var(--accent)}
+.chip:active{transform:scale(.97)}
 
 .btn-row{grid-column:1 / -1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:2px}
 @media (max-width:820px){.btn-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -149,13 +169,35 @@ th{color:var(--muted);font-size:11px}
 
 <div class="bar">
   <div class="field">
-    <label for="targetRound">기준 회차</label>
-    <input type="number" id="targetRound" min="1226" max="9999">
+    <label for="targetRound">
+      <span>기준 회차</span>
+      <span class="chip-row" style="gap:4px">
+        <button type="button" class="chip" onclick="jumpRound('latest')">최신</button>
+        <button type="button" class="chip" onclick="jumpRound('next')">예상</button>
+      </span>
+    </label>
+    <div class="stepper">
+      <button type="button" class="step-btn" onclick="stepRound(-1)" aria-label="이전 회차">‹</button>
+      <input type="number" id="targetRound" inputmode="numeric" min="1226" max="9999" onchange="onRoundDirectChange()">
+      <button type="button" class="step-btn" onclick="stepRound(1)" aria-label="다음 회차">›</button>
+    </div>
   </div>
+
   <div class="field">
-    <label for="windowSize">분석 범위 (2~10회)</label>
-    <input type="number" id="windowSize" min="2" max="10" value="6">
+    <label for="windowSize"><span>분석 범위 (2~10회)</span></label>
+    <div class="stepper">
+      <button type="button" class="step-btn" onclick="stepWindow(-1)" aria-label="범위 감소">−</button>
+      <input type="number" id="windowSize" inputmode="numeric" min="2" max="10" value="6" onchange="onWindowDirectChange()">
+      <button type="button" class="step-btn" onclick="stepWindow(1)" aria-label="범위 증가">+</button>
+    </div>
+    <div class="chip-row" id="windowChips">
+      <button type="button" class="chip" data-w="4" onclick="setWindowChip(4)">4회</button>
+      <button type="button" class="chip active" data-w="6" onclick="setWindowChip(6)">6회</button>
+      <button type="button" class="chip" data-w="8" onclick="setWindowChip(8)">8회</button>
+      <button type="button" class="chip" data-w="10" onclick="setWindowChip(10)">10회</button>
+    </div>
   </div>
+
   <div class="field">
     <label for="poolMode">모집단</label>
     <select id="poolMode" onchange="onPoolModeChange()">
@@ -163,6 +205,7 @@ th{color:var(--muted);font-size:11px}
       <option value="20">20수</option>
     </select>
   </div>
+
   <div class="field">
     <label for="comboMethod">10조합 방식</label>
     <select id="comboMethod" onchange="onComboMethodChange()">
@@ -183,7 +226,6 @@ th{color:var(--muted);font-size:11px}
   <div class="empty">당첨 정보를 불러오는 중입니다…</div>
 </div>
 
-<!-- 10조합 팝업 (번호만 표시) -->
 <div id="combosModal" class="modal-backdrop" onclick="onBackdropClick(event,'combosModal')">
   <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="combosTitle">
     <div class="sheet-handle"></div>
@@ -200,7 +242,6 @@ th{color:var(--muted);font-size:11px}
   </div>
 </div>
 
-<!-- 번호 상세 팝업 -->
 <div id="detailModal" class="modal-backdrop" onclick="onBackdropClick(event,'detailModal')">
   <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
     <div class="sheet-handle"></div>
@@ -259,6 +300,7 @@ let _latestCombos = [];
 let _latestState = null;
 
 function getMaxRound(){ return DATA.reduce((m,r)=>Math.max(m,r[0]),0); }
+function getMinRound(){ return DATA.reduce((m,r)=>Math.min(m,r[0]),9999)+2; }
 function getRow(round){ return DATA.find(r=>r[0]===round)||null; }
 function getBand(num){ return num<=10?0:num<=20?1:num<=30?2:num<=40?3:4; }
 function clamp(val,min,max){ return Math.max(min,Math.min(max,val)); }
@@ -267,6 +309,61 @@ function getReturnTiePriority(item){
   if(item.lastGap>=2&&item.lastGap<=5) return 2;
   if(item.lastGap>9) return 1;
   return 0;
+}
+
+function syncWindowChips(w){
+  document.querySelectorAll('#windowChips .chip').forEach(btn=>{
+    btn.classList.toggle('active', parseInt(btn.dataset.w,10)===w);
+  });
+}
+
+function stepRound(delta){
+  const el = document.getElementById('targetRound');
+  const cur = parseInt(el.value,10) || (getMaxRound()+1);
+  const next = clamp(cur + delta, getMinRound(), getMaxRound()+1);
+  el.value = next;
+  _mode = getRow(next) ? 'verify' : 'predict';
+  renderOutput();
+}
+
+function jumpRound(type){
+  const el = document.getElementById('targetRound');
+  const maxR = getMaxRound();
+  if(type==='latest'){ el.value = maxR; _mode = 'verify'; }
+  else { el.value = maxR + 1; _mode = 'predict'; }
+  renderOutput();
+}
+
+function onRoundDirectChange(){
+  const el = document.getElementById('targetRound');
+  const cur = parseInt(el.value,10) || (getMaxRound()+1);
+  const clamped = clamp(cur, getMinRound(), getMaxRound()+1);
+  el.value = clamped;
+  _mode = getRow(clamped) ? 'verify' : 'predict';
+  renderOutput();
+}
+
+function stepWindow(delta){
+  const el = document.getElementById('windowSize');
+  const next = clamp((parseInt(el.value,10)||6) + delta, 2, 10);
+  el.value = next;
+  syncWindowChips(next);
+  renderOutput();
+}
+
+function setWindowChip(w){
+  const el = document.getElementById('windowSize');
+  el.value = w;
+  syncWindowChips(w);
+  renderOutput();
+}
+
+function onWindowDirectChange(){
+  const el = document.getElementById('windowSize');
+  const next = clamp(parseInt(el.value,10)||6, 2, 10);
+  el.value = next;
+  syncWindowChips(next);
+  renderOutput();
 }
 
 function buildTop20PairMatrix(windowRows, fullHistory, top20Set){
@@ -587,8 +684,9 @@ function renderOutput(){
   const out = document.getElementById('output');
   const targetRound = parseInt(document.getElementById('targetRound').value, 10);
   const winInput = document.getElementById('windowSize');
-  const windowSize = Math.max(2, Math.min(10, parseInt(winInput.value,10)||6));
+  const windowSize = clamp(parseInt(winInput.value,10)||6, 2, 10);
   winInput.value = windowSize;
+  syncWindowChips(windowSize);
 
   if(!_mode || !targetRound) return;
 
@@ -633,7 +731,7 @@ function renderOutput(){
     ? (hasActual
       ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 당첨번호</span><span>12수 ${in12Hits}/7 · 20수 ${in20Hits}/7</span></div><div class="win-strip">${winAll7.map(n=>`<span class="ball hit" onclick="openDetailPopup(${n})">${String(n).padStart(2,'0')}</span>`).join('')}</div><div class="diag">10조합 최고 일치 ${maxComboHit}개 · 3개 이상 일치 ${count3Plus}조합</div></div>`
       : `<div class="panel"><div class="empty">${targetRound}회 당첨 데이터가 없습니다. (최신: ${getMaxRound()}회)</div></div>`)
-    : `<div class="panel"><div class="panel-title"><span>${targetRound}회 기준 (직전 ${analysis.latestRound}회)</span></div></div>`;
+    : `<div class="panel"><div class="panel-title"><span>${targetRound}회 기준 (직전 ${analysis.latestRound}회 · ${windowSize}회 범위)</span></div></div>`;
 
   const strongSection = `
     <div class="panel">
@@ -696,8 +794,10 @@ function onPoolModeChange(){_poolMode=parseInt(document.getElementById('poolMode
 document.addEventListener('DOMContentLoaded',()=>{
   const maxAllowed = getMaxRound()+1;
   const roundInput = document.getElementById('targetRound');
+  roundInput.min = getMinRound();
   roundInput.max = maxAllowed;
   roundInput.value = maxAllowed;
+  syncWindowChips(6);
   renderOutput();
 });
 </script>
