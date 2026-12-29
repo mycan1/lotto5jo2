@@ -20,9 +20,26 @@ h1{color:#38bdf8;font-size:22px;margin-bottom:16px;padding-bottom:10px;border-bo
 .btn-verify:hover{background:#4ade80}
 .btn-method{background:#f59e0b;color:#140c00}
 .btn-method:hover{background:#fbbf24}
+.btn-copy{background:#1e293b;color:#e2e8f0;border:1px solid #38bdf8;padding:5px 12px;font-size:12px;border-radius:8px;cursor:pointer;font-weight:bold}
+.btn-copy:hover{background:#0c4a6e;color:#7dd3fc}
 .panel{background:#131824;border:1px solid #263147;border-radius:12px;padding:16px;margin-bottom:16px}
-.panel-title{font-size:14px;font-weight:900;color:#e2e8f0;margin-bottom:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.panel-title{font-size:14px;font-weight:900;color:#e2e8f0;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.panel-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .diag{font-size:12px;color:#cbd5e1;background:#0b0f17;border:1px solid #263147;border-radius:8px;padding:10px 12px;margin-top:8px;line-height:1.5}
+.strong-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media (max-width:760px){.strong-grid{grid-template-columns:1fr}}
+.strong-card{background:#0b0f17;border:1px solid #334155;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.strong-card.s1{border-color:#facc15;box-shadow:0 0 12px rgba(250,204,21,.22)}
+.strong-card.s2{border-color:#38bdf8;box-shadow:0 0 12px rgba(56,189,248,.18)}
+.strong-card.hit-card{border-color:#22c55e;box-shadow:0 0 14px rgba(34,197,94,.28)}
+.strong-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.strong-role{font-size:12px;font-weight:900;padding:3px 9px;border-radius:999px}
+.strong-card.s1 .strong-role{background:#422006;color:#fde047;border:1px solid #facc15}
+.strong-card.s2 .strong-role{background:#0c4a6e;color:#7dd3fc;border:1px solid #38bdf8}
+.strong-body{display:flex;align-items:center;gap:12px}
+.strong-meta{font-size:12px;color:#cbd5e1;line-height:1.5}
+.warn-text{font-size:11px;color:#fbbf24;background:#1f1606;border:1px solid #92400e;border-radius:8px;padding:6px 10px}
+.ok-text{font-size:11px;color:#86efac;background:#072213;border:1px solid #166534;border-radius:8px;padding:6px 10px}
 .carry-strip{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .carry-item{display:flex;align-items:center;gap:6px;background:#0b0f17;border:1px solid #f59e0b;border-radius:999px;padding:4px 12px 4px 6px;font-size:12px}
 .win-strip{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -36,7 +53,11 @@ h1{color:#38bdf8;font-size:22px;margin-bottom:16px;padding-bottom:10px;border-bo
 .cand-card.hit{border-color:#22c55e;background:#0a1f12}
 .cand-card.carry-mark{border-color:#f59e0b}
 .cand-card.bridge-mark{border-style:dashed;border-color:#38bdf8}
+.cand-card.strong1{border-color:#facc15;box-shadow:0 0 10px rgba(250,204,21,.28)}
+.cand-card.strong2{border-color:#38bdf8;box-shadow:0 0 10px rgba(56,189,248,.25)}
 .cand-rank{position:absolute;top:5px;left:7px;font-size:10px;color:#64748b;font-family:'Consolas',monospace}
+.tag-strong1{display:inline-block;font-size:10px;font-weight:900;color:#fde047;background:#422006;border:1px solid #facc15;border-radius:6px;padding:1px 6px;margin-bottom:4px}
+.tag-strong2{display:inline-block;font-size:10px;font-weight:900;color:#7dd3fc;background:#0c4a6e;border:1px solid #38bdf8;border-radius:6px;padding:1px 6px;margin-bottom:4px}
 .cand-score{font-size:11px;color:#38bdf8;margin-top:4px;font-family:'Consolas',monospace}
 .cand-meta{font-size:10px;color:#94a3b8;margin-top:2px}
 .combo-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
@@ -63,6 +84,7 @@ th{color:#94a3b8;font-size:11px}
 .usage-chip{font-size:10px;padding:2px 6px;border-radius:6px;background:#1e293b;color:#cbd5e1;font-family:'Consolas',monospace}
 .usage-chip.ok{background:#14532d;color:#86efac}
 .usage-chip.low{background:#422006;color:#fde047}
+.copy-status{font-size:11px;color:#86efac;font-weight:bold}
 </style>
 </head>
 <body>
@@ -146,6 +168,7 @@ const METHOD_LABELS = {
 let _mode = null;
 let _method = 'trace1250';
 let _poolMode = 12;
+let _latestTop12Csv = '';
 
 function getRow(round) {
   return DATA.find(r => r[0] === round) || null;
@@ -359,6 +382,85 @@ function analyzeRound(targetRound, windowSize) {
   };
 }
 
+function getStabilityIssues(item) {
+  const issues = [];
+  if (item.lastGap === 1) issues.push('직전1회전출현');
+  if (item.recent5Hits >= 3) issues.push('최근과열');
+  if (item.coLatest < 2.0) issues.push('동반약세');
+  if (item.score < 32.0) issues.push('점수미달');
+  return issues;
+}
+
+function getStrong2Score(item, rankIdx, bridgeSet, top20PairScore, rank5Item, wheelUsageMap) {
+  let pairSum = 0;
+  if (top20PairScore && rank5Item) {
+    const a = Math.min(item.num, rank5Item.num);
+    const b = Math.max(item.num, rank5Item.num);
+    pairSum = top20PairScore[`${a}-${b}`] || 0;
+  }
+
+  const scoreWeight = item.score * 0.95;
+  const freqWeight = item.freq * 6.5;
+  const coBonus = item.coLatest * 3.0;
+  const pairBonus = pairSum * 2.2;
+
+  let gapFit = 0;
+  if (item.lastGap >= 2 && item.lastGap <= 6) gapFit = 9;
+  else if (item.lastGap >= 12 && item.lastGap <= 14) gapFit = 8;
+  else if (item.lastGap >= 7 && item.lastGap <= 11) gapFit = 4;
+  else if (item.lastGap === 1) gapFit = -7;
+
+  const wheelCount = (wheelUsageMap && wheelUsageMap[item.num]) || 0;
+  const wheelBonus = wheelCount * 3.2;
+
+  const isBridge = bridgeSet && bridgeSet.has(item.num);
+  const bridgeBonus = isBridge ? 2.5 : 0;
+  const zeroFreqPenalty = item.freq === 0 ? -8 : 0;
+  const overheatPenalty = item.recent5Hits >= 3 ? -3.5 : 0;
+
+  return (
+    scoreWeight +
+    freqWeight +
+    coBonus +
+    pairBonus +
+    gapFit +
+    wheelBonus +
+    bridgeBonus +
+    zeroFreqPenalty +
+    overheatPenalty
+  );
+}
+
+function pickStrongPicks(compressed12, bridgeSet, top20PairScore, wheelCombos = []) {
+  const entries = compressed12.map((item, idx) => ({
+    item,
+    rankIdx: idx,
+    issues: getStabilityIssues(item)
+  }));
+
+  const strong1Entry = entries[4] || entries[0];
+
+  const wheelUsageMap = {};
+  wheelCombos.forEach(c => c.forEach(n => {
+    wheelUsageMap[n] = (wheelUsageMap[n] || 0) + 1;
+  }));
+
+  const candidates = entries
+    .filter(e => e.rankIdx !== 4)
+    .map(e => ({
+      ...e,
+      strong2Score: getStrong2Score(e.item, e.rankIdx, bridgeSet, top20PairScore, strong1Entry.item, wheelUsageMap)
+    }))
+    .sort((a, b) => (b.strong2Score - a.strong2Score) || (b.item.score - a.item.score) || (a.rankIdx - b.rankIdx));
+
+  const strong2Entry = candidates[0] || entries[0] || strong1Entry;
+
+  return {
+    strong1: strong1Entry,
+    strong2: strong2Entry
+  };
+}
+
 function passesBasicFilter(combo, strict = true) {
   const sum = combo.reduce((a, b) => a + b, 0);
   const odd = combo.filter(n => n % 2 === 1).length;
@@ -388,7 +490,7 @@ function getCompressed12Pool(compressed12) {
   return compressed12.map(x => x.num);
 }
 
-function generateTop12PairCombos(compressed12, firstEight = [], top20PairScore = null) {
+function generateTop12PairCombos(compressed12, firstEight = [], top20PairScore = null, strong1Num = null) {
   const pool = getCompressed12Pool(compressed12);
   const poolSet = new Set(pool);
   const n = pool.length;
@@ -409,9 +511,10 @@ function generateTop12PairCombos(compressed12, firstEight = [], top20PairScore =
         if (ov > maxOverlap) maxOverlap = ov;
         sumOverlap += ov;
       }
+      const hasStrong1 = strong1Num ? (sorted.includes(strong1Num) ? 1 : 0) : 1;
       const tier = passesBasicFilter(sorted, true) ? 0 : (passesBasicFilter(sorted, false) ? 1 : 2);
       const pairAffinity = getComboPairAffinity(sorted, top20PairScore);
-      candidates.push({ combo: sorted, sig: sorted.join(','), tier, maxOverlap, sumOverlap, pairAffinity });
+      candidates.push({ combo: sorted, sig: sorted.join(','), hasStrong1, tier, maxOverlap, sumOverlap, pairAffinity });
       return;
     }
     for (let i = start; i < n; i++) {
@@ -423,6 +526,7 @@ function generateTop12PairCombos(compressed12, firstEight = [], top20PairScore =
   rec(0, []);
 
   candidates.sort((a, b) =>
+    (b.hasStrong1 - a.hasStrong1) ||
     (a.tier - b.tier) ||
     (a.maxOverlap - b.maxOverlap) ||
     (b.pairAffinity - a.pairAffinity) ||
@@ -438,7 +542,7 @@ function generateTop12PairCombos(compressed12, firstEight = [], top20PairScore =
   let combo10 = null;
   for (let i = 1; i < candidates.length; i++) {
     const cand = candidates[i].combo;
-    if (isValid(cand) && cand.join(',') !== combo9.join(',') && overlapCount(combo9, cand) <= 3) {
+    if (isValid(cand) && cand.join(',') !== combo9.join(',') && overlapCount(combo9, cand) <= 3 && (!strong1Num || cand.includes(strong1Num))) {
       combo10 = cand;
       break;
     }
@@ -451,8 +555,29 @@ function generateTop12PairCombos(compressed12, firstEight = [], top20PairScore =
   return [combo9, combo10];
 }
 
-function ensureTenCombos(combos, pool, stats) {
+function forceStrong1InCombos(combos, strong1Num, fallbackNums = []) {
+  if (!strong1Num) return combos;
+  return combos.map(combo => {
+    const uniq = Array.from(new Set(combo.filter(n => n >= 1 && n <= 45)));
+    if (uniq.includes(strong1Num)) {
+      return uniq.slice(0, 6).sort((a, b) => a - b);
+    }
+    const next = uniq.slice(0, 5);
+    next.push(strong1Num);
+    for (const n of fallbackNums) {
+      if (next.length >= 6) break;
+      if (!next.includes(n)) next.push(n);
+    }
+    for (let n = 1; n <= 45 && next.length < 6; n++) {
+      if (!next.includes(n)) next.push(n);
+    }
+    return next.slice(0, 6).sort((a, b) => a - b);
+  });
+}
+
+function ensureTenCombos(combos, pool, stats, strong1Num = null) {
   const allNums = Array.from(new Set([
+    ...(strong1Num ? [strong1Num] : []),
     ...pool.map(x => x.num),
     ...stats.slice(0, 20).map(x => x.num)
   ]));
@@ -461,6 +586,10 @@ function ensureTenCombos(combos, pool, stats) {
 
   const normalize6 = (arr) => {
     const s = Array.from(new Set(arr.filter(n => n >= 1 && n <= 45)));
+    if (strong1Num && !s.includes(strong1Num)) {
+      if (s.length >= 6) s[s.length - 1] = strong1Num;
+      else s.push(strong1Num);
+    }
     for (const n of allNums) {
       if (s.length >= 6) break;
       if (!s.includes(n)) s.push(n);
@@ -483,7 +612,7 @@ function ensureTenCombos(combos, pool, stats) {
 
   let guard = 0;
   while (result.length < 10 && guard < 200) {
-    const base = [];
+    const base = strong1Num ? [strong1Num] : [];
     for (let k = 0; k < 6; k++) {
       base.push(allNums[(result.length * 3 + guard * 5 + k * 2) % allNums.length]);
     }
@@ -496,17 +625,16 @@ function ensureTenCombos(combos, pool, stats) {
     guard++;
   }
 
-  return result.slice(0, 10);
+  return forceStrong1InCombos(result.slice(0, 10), strong1Num, allNums);
 }
 
-function generateTrace1250Combos(pool, stats, compressed12, top20PairScore) {
+function generateTrace1250Combos(pool, stats, compressed12, top20PairScore, strong1Num = null) {
   const base12Nums = compressed12.map(x => x.num);
   const rank12Num = stats[11] ? stats[11].num : base12Nums[base12Nums.length - 1];
   const nums = _poolMode === 20 ? pool.map(x => x.num) : base12Nums;
 
   const pickIdx = (idxs, source = nums) => idxs.map(i => source[i % source.length]).filter(Boolean);
 
-  // 13~20위(stats 인덱스 12~19) 중 압축12에 이미 포함된 번호를 제외한 보완 후보
   const in12Set = new Set(base12Nums);
   const backup13to20 = stats
     .slice(12, 20)
@@ -518,7 +646,6 @@ function generateTrace1250Combos(pool, stats, compressed12, top20PairScore) {
   const b2 = backup13to20[1] || b1;
   const b3 = backup13to20[2] || b1;
 
-  // 중복 없이 6수를 맞추는 헬퍼 (겹칠 경우 13~20위 예비수 또는 풀 내 미사용 번호로 보완)
   const buildUnique6 = (idxs, extraNum = null) => {
     const picked = Array.from(new Set(pickIdx(idxs, nums)));
     if (extraNum && !picked.includes(extraNum)) {
@@ -533,9 +660,8 @@ function generateTrace1250Combos(pool, stats, compressed12, top20PairScore) {
     return picked.slice(0, 6).sort((a, b) => a - b);
   };
 
-  // 12위(rank12Num) 비중을 줄이고(#1, #2, #3, #6만 유지), #5, #7, #8에 13~20위 보완수 분산 투입
   const base1st = buildUnique6([2, 4, 7, 8, 10, 11], rank12Num);
-  const firstEight = [
+  const firstEight = forceStrong1InCombos([
     base1st,
     buildUnique6([0, 2, 4, 7, 8, 11], rank12Num),
     buildUnique6([1, 4, 7, 8, 10, 11], rank12Num),
@@ -544,12 +670,12 @@ function generateTrace1250Combos(pool, stats, compressed12, top20PairScore) {
     buildUnique6([3, 4, 7, 8, 9, 11], rank12Num),
     buildUnique6([0, 2, 7, 8, 10], b2),
     buildUnique6([1, 2, 4, 8, 10], b3)
-  ];
+  ], strong1Num, [...base12Nums, ...backup13to20]);
 
-  const [combo9, combo10] = generateTop12PairCombos(compressed12, firstEight, top20PairScore);
-  const ensured = ensureTenCombos([...firstEight, combo9, combo10], pool, stats);
-  ensured[8] = combo9;
-  ensured[9] = combo10;
+  const [combo9, combo10] = generateTop12PairCombos(compressed12, firstEight, top20PairScore, strong1Num);
+  const ensured = ensureTenCombos([...firstEight, combo9, combo10], pool, stats, strong1Num);
+  ensured[8] = forceStrong1InCombos([combo9], strong1Num, base12Nums)[0];
+  ensured[9] = forceStrong1InCombos([combo10], strong1Num, base12Nums)[0];
   return ensured;
 }
 
@@ -559,6 +685,36 @@ function ballHtml(num, winAll7, carrySet) {
   if (isHit) cls += ' hit';
   if (carrySet && carrySet.has(num)) cls += ' carry';
   return `<span class="${cls}">${String(num).padStart(2, '0')}</span>`;
+}
+
+function copyTop12Csv() {
+  const statusEl = document.getElementById('copyStatus');
+  if (!_latestTop12Csv) return;
+
+  const showDone = () => {
+    if (statusEl) {
+      statusEl.textContent = `복사됨: ${_latestTop12Csv}`;
+      setTimeout(() => { statusEl.textContent = ''; }, 2500);
+    }
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(_latestTop12Csv).then(showDone).catch(() => fallbackCopy(_latestTop12Csv, showDone));
+  } else {
+    fallbackCopy(_latestTop12Csv, showDone);
+  }
+}
+
+function fallbackCopy(text, cb) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  if (cb) cb();
 }
 
 function renderOutput() {
@@ -581,6 +737,7 @@ function renderOutput() {
   const winAll7 = hasActual ? actualRow.slice(1, 8) : null;
 
   const top12 = analysis.compressed12;
+  _latestTop12Csv = top12.map(x => x.num).join(', ');
   const top12Set = new Set(top12.map(x => x.num));
   const bridgeSet = analysis.bridgeSet;
   const top20 = analysis.stats.slice(0, 20);
@@ -588,7 +745,14 @@ function renderOutput() {
   const smartCarry = analysis.smartCarry;
   const carrySet = new Set(smartCarry.map(x => x.num));
 
-  const combos = generateTrace1250Combos(pool, analysis.stats, top12, analysis.top20PairScore);
+  const strongPicks = pickStrongPicks(top12, bridgeSet, analysis.top20PairScore, []);
+  const strong1Num = strongPicks.strong1.item.num;
+  const combos = generateTrace1250Combos(pool, analysis.stats, top12, analysis.top20PairScore, strong1Num);
+  const strongPicksFinal = pickStrongPicks(top12, bridgeSet, analysis.top20PairScore, combos.slice(0, 8));
+  const strong2Num = strongPicksFinal.strong2.item.num;
+
+  const s1Hit = winAll7 ? winAll7.includes(strong1Num) : false;
+  const s2Hit = winAll7 ? winAll7.includes(strong2Num) : false;
 
   const in12Hits = winAll7 ? top12.filter(x => winAll7.includes(x.num)).length : 0;
   const in20Hits = winAll7 ? top20.filter(x => winAll7.includes(x.num)).length : 0;
@@ -601,6 +765,47 @@ function renderOutput() {
   const diagText = (_mode === 'verify' && hasActual)
     ? `진단: 압축12 내 ${in12Hits}개 · 20수 내 ${in20Hits}개 포착 / ${combos.length}조합 최고 ${maxComboHit}적중 (3적중 이상 ${count3Plus}조합).`
     : '';
+
+  const strongSection = `
+    <div class="panel">
+      <div class="panel-title">
+        <span>강력 1수 · 강력 2수 분리 추천</span>
+        <span style="font-size:12px;color:#94a3b8">1수 = 5위 고정(10조합 전체 포함) · 2수 = 1위 포함 동반출현·쌍연결·출현·간격 종합</span>
+      </div>
+      <div class="strong-grid">
+        <div class="strong-card s1 ${(_mode === 'verify' && hasActual && s1Hit) ? 'hit-card' : ''}">
+          <div class="strong-head">
+            <span class="strong-role">★ 강력 1수 (5위 고정 · 전조합 포함)</span>
+            <span style="font-size:11px;color:${(_mode === 'verify' && hasActual) ? (s1Hit ? '#86efac' : '#f87171') : '#cbd5e1'};font-family:'Consolas',monospace">압축 #${strongPicksFinal.strong1.rankIdx + 1}${(_mode === 'verify' && hasActual) ? (s1Hit ? ' · 적중' : ' · 미적중') : ''}</span>
+          </div>
+          <div class="strong-body">
+            ${ballHtml(strong1Num, winAll7, carrySet)}
+            <div class="strong-meta">
+              점수 <b>${strongPicksFinal.strong1.item.score}</b> · 출현 ${strongPicksFinal.strong1.item.freq} · 간격 ${strongPicksFinal.strong1.item.lastGap}회 · 동반 ${strongPicksFinal.strong1.item.coLatest}
+            </div>
+          </div>
+          <div class="${strongPicksFinal.strong1.issues.length ? 'warn-text' : 'ok-text'}">
+            ${strongPicksFinal.strong1.issues.length ? '주의: ' + strongPicksFinal.strong1.issues.join(', ') : '판정: 5위 축 유지 (10/10 조합 반영)'}
+          </div>
+        </div>
+        <div class="strong-card s2 ${(_mode === 'verify' && hasActual && s2Hit) ? 'hit-card' : ''}">
+          <div class="strong-head">
+            <span class="strong-role">◆ 강력 2수 (종합 연결)</span>
+            <span style="font-size:11px;color:${(_mode === 'verify' && hasActual) ? (s2Hit ? '#86efac' : '#f87171') : '#cbd5e1'};font-family:'Consolas',monospace">압축 #${strongPicksFinal.strong2.rankIdx + 1} · 지수 ${strongPicksFinal.strong2.strong2Score.toFixed(1)}${(_mode === 'verify' && hasActual) ? (s2Hit ? ' · 적중' : ' · 미적중') : ''}</span>
+          </div>
+          <div class="strong-body">
+            ${ballHtml(strong2Num, winAll7, carrySet)}
+            <div class="strong-meta">
+              점수 <b>${strongPicksFinal.strong2.item.score}</b> · 출현 ${strongPicksFinal.strong2.item.freq} · 간격 ${strongPicksFinal.strong2.item.lastGap}회 · 동반 ${strongPicksFinal.strong2.item.coLatest}
+            </div>
+          </div>
+          <div class="${strongPicksFinal.strong2.issues.length ? 'warn-text' : 'ok-text'}">
+            ${strongPicksFinal.strong2.issues.length ? '주의: ' + strongPicksFinal.strong2.issues.join(', ') : '판정: 동반출현·쌍연결·출현·간격 종합 최적'}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 
   const carrySection = smartCarry.length > 0
     ? `<div class="panel">
@@ -619,14 +824,22 @@ function renderOutput() {
     const isHit = winAll7 && winAll7.includes(item.num);
     const isCarry = carrySet.has(item.num);
     const isBridge = bridgeSet.has(item.num);
+    const isStrong1 = item.num === strong1Num;
+    const isStrong2 = !isStrong1 && item.num === strong2Num;
     let cardCls = 'cand-card';
     if (isHit) cardCls += ' hit';
     else if (isCarry) cardCls += ' carry-mark';
     else if (isBridge) cardCls += ' bridge-mark';
+    if (isStrong1) cardCls += ' strong1';
+    else if (isStrong2) cardCls += ' strong2';
     const label = isBridge ? `B#${idx + 1}` : `#${idx + 1}`;
+    const strongBadge = isStrong1
+      ? '<div class="tag-strong1">★ 강력1수</div>'
+      : (isStrong2 ? '<div class="tag-strong2">◆ 강력2수</div>' : '');
     return `
       <div class="${cardCls}">
         <span class="cand-rank">${label}</span>
+        ${strongBadge}
         ${ballHtml(item.num, winAll7, carrySet)}
         <div class="cand-score">${item.score}점</div>
         <div class="cand-meta">간격 ${item.lastGap}회 · 동반 ${item.coLatest}</div>
@@ -670,9 +883,10 @@ function renderOutput() {
     const tag = top12Set.has(s.num)
       ? (bridgeSet.has(s.num) ? '<span class="tag-bridge">브리지</span>' : '<span class="tag-in12">코어10</span>')
       : '<span class="tag-out">밖</span>';
+    const strongMark = s.num === strong1Num ? ' ★1' : (s.num === strong2Num ? ' ◆2' : '');
     return `
       <tr>
-        <td>${idx + 1}</td>
+        <td>${idx + 1}${strongMark}</td>
         <td>${ballHtml(s.num, winAll7, carrySet)}${carrySet.has(s.num) ? '<span class="tag-carry">이월</span>' : ''}</td>
         <td>${tag}</td>
         <td>${s.score}</td>
@@ -686,9 +900,17 @@ function renderOutput() {
 
   out.innerHTML = `
     ${winSection}
+    ${strongSection}
     ${carrySection}
     <div class="panel">
-      <div class="panel-title"><span>압축 12수 (코어 10 + 보완 브리지 2) ${in12Badge}</span><span style="font-size:12px;color:#94a3b8">점선 테두리 = 브리지 · 주황 = 이월</span></div>
+      <div class="panel-title">
+        <span>압축 12수 (코어 10 + 보완 브리지 2) ${in12Badge}</span>
+        <div class="panel-actions">
+          <span style="font-size:12px;color:#94a3b8">점선 = 브리지 · 주황 = 이월 · ★1 = 강력1수 · ◆2 = 강력2수</span>
+          <button class="btn-copy" onclick="copyTop12Csv()">12수 쉼표 복사</button>
+          <span id="copyStatus" class="copy-status"></span>
+        </div>
+      </div>
       <div class="top12-grid">${top12Html}</div>
     </div>
     <div class="panel">
