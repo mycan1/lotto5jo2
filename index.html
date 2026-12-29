@@ -140,7 +140,7 @@ const DATA = [
 ];
 
 const METHOD_LABELS = {
-  trace1250: '1~8휠링 + 9~10순위(12수패널·쌍연결)'
+  trace1250: '1~8휠링(13~20위 분산·중복방지) + 9~10순위(12수패널·쌍연결)'
 };
 
 let _mode = null;
@@ -500,19 +500,50 @@ function ensureTenCombos(combos, pool, stats) {
 }
 
 function generateTrace1250Combos(pool, stats, compressed12, top20PairScore) {
-  const nums = pool.map(x => x.num);
-  const pickIdx = (idxs) => idxs.map(i => nums[i % nums.length]).filter(Boolean);
+  const base12Nums = compressed12.map(x => x.num);
+  const rank12Num = stats[11] ? stats[11].num : base12Nums[base12Nums.length - 1];
+  const nums = _poolMode === 20 ? pool.map(x => x.num) : base12Nums;
 
-  const base1st = pickIdx([2, 4, 7, 8, 10, 11]);
+  const pickIdx = (idxs, source = nums) => idxs.map(i => source[i % source.length]).filter(Boolean);
+
+  // 13~20위(stats 인덱스 12~19) 중 압축12에 이미 포함된 번호를 제외한 보완 후보
+  const in12Set = new Set(base12Nums);
+  const backup13to20 = stats
+    .slice(12, 20)
+    .filter(x => !in12Set.has(x.num))
+    .sort((a, b) => (b.coLatest - a.coLatest) || (b.score - a.score) || (a.num - b.num))
+    .map(x => x.num);
+
+  const b1 = backup13to20[0] || rank12Num;
+  const b2 = backup13to20[1] || b1;
+  const b3 = backup13to20[2] || b1;
+
+  // 중복 없이 6수를 맞추는 헬퍼 (겹칠 경우 13~20위 예비수 또는 풀 내 미사용 번호로 보완)
+  const buildUnique6 = (idxs, extraNum = null) => {
+    const picked = Array.from(new Set(pickIdx(idxs, nums)));
+    if (extraNum && !picked.includes(extraNum)) {
+      if (picked.length >= 6) picked[picked.length - 1] = extraNum;
+      else picked.push(extraNum);
+    }
+    const fallbackPool = [...backup13to20, ...base12Nums, ...stats.slice(0, 20).map(x => x.num)];
+    for (const n of fallbackPool) {
+      if (picked.length >= 6) break;
+      if (!picked.includes(n)) picked.push(n);
+    }
+    return picked.slice(0, 6).sort((a, b) => a - b);
+  };
+
+  // 12위(rank12Num) 비중을 줄이고(#1, #2, #3, #6만 유지), #5, #7, #8에 13~20위 보완수 분산 투입
+  const base1st = buildUnique6([2, 4, 7, 8, 10, 11], rank12Num);
   const firstEight = [
     base1st,
-    pickIdx([0, 2, 4, 7, 8, 11]),
-    pickIdx([1, 4, 7, 8, 10, 11]),
-    pickIdx([2, 4, 6, 7, 8, 10]),
-    pickIdx([2, 4, 5, 7, 10, 11]),
-    pickIdx([3, 4, 7, 8, 9, 11]),
-    pickIdx([0, 2, 7, 8, 10, 11]),
-    pickIdx([1, 2, 4, 8, 10, 11])
+    buildUnique6([0, 2, 4, 7, 8, 11], rank12Num),
+    buildUnique6([1, 4, 7, 8, 10, 11], rank12Num),
+    buildUnique6([2, 4, 6, 7, 8, 10]),
+    buildUnique6([2, 4, 5, 7, 10], b1),
+    buildUnique6([3, 4, 7, 8, 9, 11], rank12Num),
+    buildUnique6([0, 2, 7, 8, 10], b2),
+    buildUnique6([1, 2, 4, 8, 10], b3)
   ];
 
   const [combo9, combo10] = generateTop12PairCombos(compressed12, firstEight, top20PairScore);
