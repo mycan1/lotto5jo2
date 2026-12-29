@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>🎯 12수/20수 → 조합 분석기 (등수별 전체 축하판)</title>
+<title>🎯 12수/20수 → 조합 분석기 (보너스 색상 구분판)</title>
 <style>
 :root{
   --bg:#0b0d12;
@@ -14,6 +14,7 @@
   --muted:#94a3b8;
   --accent:#38bdf8;
   --ok:#22c55e;
+  --bonus:#c084fc;
   --warn:#f59e0b;
   --safe-t:env(safe-area-inset-top, 0px);
   --safe-b:env(safe-area-inset-bottom, 0px);
@@ -80,6 +81,9 @@ h1{color:var(--accent);font-size:19px;margin-bottom:12px;padding-bottom:10px;bor
 .panel-title{font-size:14px;font-weight:900;color:#e2e8f0;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
 .panel-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .diag{font-size:12px;color:#cbd5e1;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px;line-height:1.5}
+.legend-note{display:inline-flex;align-items:center;gap:10px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.legend-dot{display:inline-flex;align-items:center;gap:4px}
+.legend-dot i{display:inline-block;width:9px;height:9px;border-radius:50%}
 
 .celeb-banner{
   border-radius:14px;padding:14px 16px;margin-top:10px;
@@ -127,6 +131,7 @@ h1{color:var(--accent);font-size:19px;margin-bottom:12px;padding-bottom:10px;bor
 .strong-meta{font-size:12px;color:#cbd5e1;line-height:1.5}
 
 .carry-strip,.win-strip{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.win-plus{color:var(--muted);font-weight:900;font-size:14px;padding:0 2px}
 .carry-item{display:flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--warn);border-radius:999px;padding:4px 12px 4px 6px;font-size:12px}
 
 .ball{
@@ -136,11 +141,13 @@ h1{color:var(--accent);font-size:19px;margin-bottom:12px;padding-bottom:10px;bor
   font-family:'Consolas',monospace;cursor:pointer;flex-shrink:0
 }
 .ball.hit{background:var(--ok);color:#041208;border-color:#bbf7d0}
+.ball.bonus{background:linear-gradient(135deg,#9333ea,#c084fc);color:#faf5ff;border-color:#e9d5ff;box-shadow:0 0 10px rgba(192,132,252,.45)}
 .ball.carry{border-color:var(--warn)}
 
 .top12-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .cand-card{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;position:relative;cursor:pointer}
 .cand-card.hit{border-color:var(--ok);background:#0a1f12}
+.cand-card.bonus-card{border-color:var(--bonus);background:#1c102b}
 .cand-card.carry-mark{border-color:var(--warn)}
 .cand-card.bridge-mark{border-style:dashed;border-color:var(--accent)}
 .cand-card.strong1{border-color:#facc15}
@@ -430,15 +437,21 @@ function getReturnTiePriority(item){
 
 function getActiveCombos(){ return _latestCombos.slice(0, _comboCount); }
 
+function getBonusNum(winAll7){
+  return (Array.isArray(winAll7) && winAll7.length >= 7) ? winAll7[6] : null;
+}
+
 function getComboPrizeRank(combo, winAll7){
   if(!Array.isArray(winAll7) || winAll7.length < 6) return null;
   const main6 = new Set(winAll7.slice(0,6));
+  const bonusNum = getBonusNum(winAll7);
   const mainHits = combo.filter(n=>main6.has(n)).length;
-  if(mainHits >= 6) return {rank:1, label:'1등!', hits:mainHits};
-  if(mainHits === 5 && winAll7.length >= 7 && combo.includes(winAll7[6])) return {rank:2, label:'2등!', hits:mainHits};
-  if(mainHits === 5) return {rank:3, label:'3등!', hits:mainHits};
-  if(mainHits === 4) return {rank:4, label:'4등!', hits:mainHits};
-  if(mainHits === 3) return {rank:5, label:'5등!', hits:mainHits};
+  const hasBonus = bonusNum !== null && combo.includes(bonusNum);
+  if(mainHits >= 6) return {rank:1, label:'1등!', hits:mainHits, hasBonus};
+  if(mainHits === 5 && hasBonus) return {rank:2, label:'2등!', hits:mainHits, hasBonus};
+  if(mainHits === 5) return {rank:3, label:'3등!', hits:mainHits, hasBonus};
+  if(mainHits === 4) return {rank:4, label:'4등!', hits:mainHits, hasBonus};
+  if(mainHits === 3) return {rank:5, label:hasBonus?'5등(보너스)':'5등!', hits:mainHits, hasBonus};
   return null;
 }
 
@@ -837,11 +850,16 @@ function generateTrace1250Combos(pool, stats, compressed12, top20PairScore, stro
 }
 
 function ballHtml(num, winAll7, carrySet){
-  const isHit = Array.isArray(winAll7)&&winAll7.includes(num);
+  const main6 = Array.isArray(winAll7) ? winAll7.slice(0,6) : [];
+  const bonusNum = getBonusNum(winAll7);
+  const isMainHit = main6.includes(num);
+  const isBonus = bonusNum !== null && num === bonusNum;
   let cls = 'ball';
-  if(isHit) cls += ' hit';
+  if(isBonus) cls += ' bonus';
+  else if(isMainHit) cls += ' hit';
   if(carrySet&&carrySet.has(num)) cls += ' carry';
-  return `<span class="${cls}" onclick="openDetailPopup(${num})">${String(num).padStart(2,'0')}</span>`;
+  const titleAttr = isBonus ? ' title="보너스 번호"' : (isMainHit ? ' title="주번호 일치"' : '');
+  return `<span class="${cls}"${titleAttr} onclick="openDetailPopup(${num})">${String(num).padStart(2,'0')}</span>`;
 }
 
 function copyText(text, statusId){
@@ -975,6 +993,7 @@ function renderOutput(){
   const in12Hits = winAll7 ? top12.filter(x=>winAll7.includes(x.num)).length : 0;
   const in20Hits = winAll7 ? top20.filter(x=>winAll7.includes(x.num)).length : 0;
   const main6Set = winAll7 ? new Set(winAll7.slice(0,6)) : null;
+  const bonusNum = getBonusNum(winAll7);
   const comboHitsArr = main6Set ? activeCombos.map(c=>c.filter(n=>main6Set.has(n)).length) : [];
   const maxComboHit = comboHitsArr.length ? Math.max(...comboHitsArr) : 0;
   const breakdown = hasActual ? getPrizeBreakdown(activeCombos, winAll7) : {summary:''};
@@ -983,8 +1002,13 @@ function renderOutput(){
     ? `${_comboCount}조합 주번호 최고 일치 ${maxComboHit}개 · ${breakdown.summary}`
     : `${_comboCount}조합 주번호 최고 일치 ${maxComboHit}개 · 당첨 조합 없음`;
 
+  const winBallsHtml = hasActual
+    ? winAll7.slice(0,6).map(n=>`<span class="ball hit" onclick="openDetailPopup(${n})">${String(n).padStart(2,'0')}</span>`).join('')
+      + (bonusNum !== null ? `<span class="win-plus">+</span><span class="ball bonus" title="보너스 번호" onclick="openDetailPopup(${bonusNum})">${String(bonusNum).padStart(2,'0')}</span>` : '')
+    : '';
+
   const winSection = hasActual
-    ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 당첨번호 (${sourceLabel})</span><span>12수 ${in12Hits}/${totalCount} · 20수 ${in20Hits}/${totalCount}</span></div><div class="win-strip">${winAll7.map(n=>`<span class="ball hit" onclick="openDetailPopup(${n})">${String(n).padStart(2,'0')}</span>`).join('')}</div><div class="diag">${summaryText}</div>${celebHtml}</div>`
+    ? `<div class="panel"><div class="panel-title"><span>${targetRound}회 당첨번호 (${sourceLabel})</span><span class="legend-note"><span>12수 ${in12Hits}/${totalCount} · 20수 ${in20Hits}/${totalCount}</span><span class="legend-dot"><i style="background:var(--ok)"></i>주번호</span><span class="legend-dot"><i style="background:var(--bonus)"></i>보너스</span></span></div><div class="win-strip">${winBallsHtml}</div><div class="diag">${summaryText}</div>${celebHtml}</div>`
     : `<div class="panel"><div class="panel-title"><span>${targetRound}회 기준 (직전 ${analysis.latestRound}회 · ${windowSize}회 범위)</span></div><div class="empty">등록된 당첨번호가 없습니다. 위 <b>직접 당번 입력</b>에 번호를 넣고 당번 검증을 누르세요.</div></div>`;
 
   const strongSection = `
@@ -1006,11 +1030,12 @@ function renderOutput(){
     ? `<div class="panel"><div class="panel-title"><span>이월 후보 (${smartCarry.length})</span></div><div class="carry-strip">${smartCarry.map(c=>`<div class="carry-item">${ballHtml(c.num,winAll7,carrySet)}<span>${c.carryFit}</span></div>`).join('')}</div></div>` : '';
 
   const top12Html = top12.map((item,idx)=>{
-    const isHit = winAll7&&winAll7.includes(item.num);
+    const isHit = winAll7&&winAll7.slice(0,6).includes(item.num);
+    const isBonus = bonusNum !== null && item.num === bonusNum;
     const isCarry = carrySet.has(item.num);
     const isBridge = bridgeSet.has(item.num);
     const isS1 = item.num===strong1Num, isS2 = !isS1&&item.num===strong2Num;
-    const cls = `cand-card${isHit?' hit':isCarry?' carry-mark':isBridge?' bridge-mark':''}${isS1?' strong1':isS2?' strong2':''}`;
+    const cls = `cand-card${isBonus?' bonus-card':isHit?' hit':isCarry?' carry-mark':isBridge?' bridge-mark':''}${isS1?' strong1':isS2?' strong2':''}`;
     return `<div class="${cls}" onclick="openDetailPopup(${item.num})"><span class="cand-rank">#${idx+1}</span>${isS1?'<div class="tag-strong1">1수</div>':isS2?'<div class="tag-strong2">2수</div>':''}${ballHtml(item.num,winAll7,carrySet)}<div class="cand-score">${item.score}</div><div class="cand-meta">간격 ${item.lastGap} · 동반 ${item.coLatest}</div></div>`;
   }).join('');
 
